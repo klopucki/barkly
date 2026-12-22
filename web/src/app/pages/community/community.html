@@ -1,225 +1,578 @@
-<section class="mx-auto max-w-3xl">
-  <div class="mb-8">
-    <p class="barkly-eyebrow">Społeczność Barkly</p>
-    <h1 class="barkly-page-title mt-2">Porozmawiajmy o psach</h1>
-    <p class="mt-3 text-stone-600">
-      Zadaj pytanie, podziel się postępami i wymieniaj doświadczenia z innymi przewodnikami.
-    </p>
-  </div>
+<section class="community-feed" aria-label="Społeczność">
   @if (auth.currentUser()) {
-    @if (dogs().length) {
-      <form class="barkly-card mb-7 p-5" (ngSubmit)="publish()">
-        <div class="flex items-center gap-3">
-          <div
-            class="flex h-10 w-10 items-center justify-center rounded-full bg-lime-300 font-bold text-stone-950"
-          >
-            {{ auth.currentUser()?.displayName?.slice(0, 1) }}
-          </div>
-          <p class="font-semibold">O co chcesz zapytać lub czym się podzielić?</p>
-        </div>
-        <div class="mt-4 grid gap-3 sm:grid-cols-[11rem_1fr]">
-          <select class="barkly-input" [(ngModel)]="selectedDogId" name="dog">
-            <option [ngValue]="null">Wybierz psa</option>
-            @for (dog of dogs(); track dog.id) {
-              <option [ngValue]="dog.id">{{ dog.name }}</option>
-            }</select
-          ><textarea
-            class="barkly-input min-h-24"
-            [(ngModel)]="content"
-            name="content"
-            maxlength="1000"
-            placeholder="Np. Jak pomagacie psu skupić się podczas treningu?"
-          ></textarea>
-        </div>
-        <p class="mt-3 text-sm text-stone-600">
-          Zdjęcie jest opcjonalne. Aktualność i zdjęcie zobaczą zalogowani użytkownicy Barkly, jeśli
-          profil psa jest widoczny dla społeczności. Przy profilu prywatnym zobaczysz je tylko Ty i
-          osoby ze współdzielonym dostępem do psa. Zmiana widoczności profilu zmienia też widoczność
-          wcześniejszych aktualności.
-        </p>
-        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <label class="barkly-button-secondary cursor-pointer"
-            >Dodaj zdjęcie<input
-              class="hidden"
-              type="file"
-              accept="image/jpeg,image/png"
-              (change)="selectImage($event)" /></label
-          ><label class="barkly-button-secondary cursor-pointer"
-            >Zrób zdjęcie<input
-              class="sr-only"
-              type="file"
-              accept="image/jpeg,image/png"
-              capture="environment"
-              (change)="selectImage($event)" /></label
-          ><span class="mr-auto text-sm text-stone-500">{{
-            image?.name || 'Opcjonalne: JPG/PNG, maks. 10 MB, min. 640 × 480 px'
-          }}</span
-          ><button type="submit" class="barkly-button" [disabled]="saving">
-            {{ saving ? 'Publikowanie…' : 'Opublikuj' }}
-          </button>
-        </div>
-      </form>
+    <h1 class="sr-only">Społeczność</h1>
+  } @else {
+    <header class="community-heading">
+      <h1>Społeczność</h1>
+    </header>
+  }
+  @if (auth.currentUser()) {
+    @if (dogsLoading()) {
+      <p class="mb-7" role="status">Ładujemy Twoje psy…</p>
+    } @else if (dogsError()) {
+      <app-retry-notice
+        class="mb-7"
+        message="Nie udało się pobrać Twoich psów."
+        (retry)="loadDogs()"
+      />
+    } @else if (dogs().length) {
+      <details
+        id="nowa-historia"
+        class="barkly-card community-composer mb-7"
+        [open]="composerOpen()"
+        (toggle)="composerOpen.set($any($event.target).open)"
+      >
+        <summary class="community-composer-summary">
+          <span class="community-composer-avatar">
+            @if (auth.currentUser()?.profileImageKey; as imageKey) {
+              <img [src]="profileImageUrl(imageKey)" alt="" />
+            } @else {
+              {{ auth.currentUser()?.displayName?.slice(0, 1) }}
+            }
+          </span>
+          <span>Podziel się czymś ze społecznością…</span>
+          <span class="community-composer-action">Napisz</span>
+        </summary>
+        <form class="p-5" (ngSubmit)="publish()">
+          <fieldset [disabled]="saving">
+            <div class="flex items-center gap-3">
+              <div class="community-composer-avatar">
+                @if (auth.currentUser()?.profileImageKey; as imageKey) {
+                  <img [src]="profileImageUrl(imageKey)" alt="" />
+                } @else {
+                  {{ auth.currentUser()?.displayName?.slice(0, 1) }}
+                }
+              </div>
+              <p class="font-semibold">O co chcesz zapytać lub czym się podzielić?</p>
+            </div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
+              <select
+                class="barkly-input min-h-10 min-w-0 max-w-36 self-start !px-2.5 !py-1.5 text-sm sm:min-h-9"
+                [(ngModel)]="selectedDogId"
+                name="dog"
+                aria-label="Wybierz psa"
+              >
+                <option [ngValue]="null">Wybierz psa</option>
+                @for (dog of dogs(); track dog.id) {
+                  <option [ngValue]="dog.id">{{ dog.name }}</option>
+                }</select
+              ><textarea
+                class="barkly-input min-h-24"
+                [(ngModel)]="content"
+                (ngModelChange)="publishMessage.set('')"
+                name="content"
+                aria-label="Treść aktualności"
+                maxlength="1000"
+                placeholder="Np. Jak pomagacie psu skupić się podczas treningu?"
+              ></textarea>
+            </div>
+            <p class="mt-2 text-right text-xs text-slate-500">{{ content.length }} / 1000</p>
+            @if (composerError()) {
+              <p
+                role="alert"
+                class="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
+                {{ composerError() }}
+              </p>
+            }
+            <details class="mt-3 text-sm text-slate-600">
+              <summary class="cursor-pointer font-semibold text-[#51477f]">
+                Kto zobaczy tę publikację?
+              </summary>
+              <p class="mt-2">
+                Zdjęcie jest opcjonalne. Publikację i zdjęcie zobaczą zalogowani użytkownicy Barkly,
+                jeśli profil psa jest widoczny dla społeczności. Przy profilu prywatnym zobaczysz je
+                tylko Ty i osoby ze współdzielonym dostępem do psa. Zmiana widoczności profilu
+                zmienia też widoczność wcześniejszych aktualności.
+              </p>
+            </details>
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <label class="barkly-button-secondary cursor-pointer"
+                >Dodaj zdjęcie<input
+                  class="sr-only"
+                  type="file"
+                  aria-label="Dodaj zdjęcie do aktualności"
+                  accept="image/jpeg,image/png"
+                  (change)="selectImage($event)" /></label
+              ><label class="barkly-button-secondary cursor-pointer"
+                >Zrób zdjęcie<input
+                  class="sr-only"
+                  type="file"
+                  aria-label="Zrób zdjęcie do aktualności"
+                  accept="image/jpeg,image/png"
+                  capture="environment"
+                  (change)="selectImage($event)" /></label
+              ><span
+                class="mr-auto min-w-0 max-w-full text-sm text-slate-500 [overflow-wrap:anywhere]"
+                >{{ image?.name || 'Opcjonalne: JPG/PNG, maks. 10 MB, min. 640 × 480 px' }}
+                @if (image) {
+                  <button
+                    type="button"
+                    class="ml-2 font-semibold text-[#51477f] underline"
+                    (click)="image = null"
+                  >
+                    Usuń zdjęcie
+                  </button>
+                }</span
+              ><button type="submit" class="barkly-button" [disabled]="saving">
+                {{ saving ? 'Publikowanie…' : 'Opublikuj' }}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </details>
+      @if (publishMessage()) {
+        <p role="status" class="mb-5 text-sm text-[#51477f]">{{ publishMessage() }}</p>
+      }
     } @else {
       <div class="barkly-card mb-7 p-5">
         <p class="font-semibold">Najpierw dodaj profil psa.</p>
-        <p class="mt-1 text-stone-600">
+        <p class="mt-1 text-slate-600">
           Dzięki temu będziesz mógł lub mogła publikować jego aktualności.
         </p>
-        <a routerLink="/my-dogs" class="barkly-button mt-4">Dodaj psa</a>
+        <a routerLink="/my-dogs" [queryParams]="{ new: '1' }" class="barkly-button mt-4"
+          >Dodaj psa</a
+        >
       </div>
     }
   } @else {
     <div class="barkly-card mb-7 flex flex-wrap items-center justify-between gap-4 p-5">
       <div>
-        <p class="font-semibold">Masz pytanie o życie z psem?</p>
-        <p class="mt-1 text-stone-600">
-          Zaloguj się, aby zobaczyć dyskusje i dzielić się doświadczeniem.
-        </p>
+        <p class="mt-1 text-slate-600">Zaloguj się, aby czytać wpisy, komentować i publikować.</p>
       </div>
-      <a routerLink="/account" class="barkly-button">Zaloguj się</a>
+      <a routerLink="/account" [queryParams]="{ returnUrl: '/community' }" class="barkly-button"
+        >Zaloguj się</a
+      >
     </div>
+    <nav class="grid gap-3 sm:grid-cols-2" aria-label="Przeglądaj bez logowania">
+      <a routerLink="/dogs" class="barkly-card p-5 transition hover:-translate-y-0.5">
+        <span class="font-semibold text-slate-950">Katalog psów</span>
+      </a>
+      <a routerLink="/news" class="barkly-card p-5 transition hover:-translate-y-0.5">
+        <span class="font-semibold text-slate-950">Artykuły szkół</span>
+      </a>
+    </nav>
   }
   @if (auth.currentUser()) {
-    @if (error) {
-      <p class="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+    <div class="community-explore">
+      <div class="community-filters" role="group" aria-label="Wybierz aktualności">
+        <button
+          type="button"
+          [class.active]="feedFilter() === 'all'"
+          [attr.aria-pressed]="feedFilter() === 'all'"
+          (click)="feedFilter.set('all')"
+        >
+          Wszystko
+        </button>
+        <button
+          type="button"
+          [class.active]="feedFilter() === 'mine'"
+          [attr.aria-pressed]="feedFilter() === 'mine'"
+          (click)="feedFilter.set('mine')"
+        >
+          Moje wpisy
+        </button>
+      </div>
+      <a routerLink="/news" class="community-articles-link">
+        <app-icon name="article" />
+        <span>Wszystkie artykuły</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+      <div class="community-search-group">
+        <label class="community-search">
+          <span class="sr-only">Szukaj w aktualnościach społeczności</span>
+          <input
+            type="search"
+            placeholder="Szukaj psa, opiekuna, szkoły lub tematu"
+            [ngModel]="feedQuery()"
+            (ngModelChange)="feedQuery.set($event)"
+          />
+        </label>
+        @if (feedQuery()) {
+          <button
+            type="button"
+            class="community-search-clear"
+            aria-label="Wyczyść wyszukiwanie aktualności"
+            (click)="feedQuery.set('')"
+          >
+            Wyczyść
+          </button>
+        }
+      </div>
+    </div>
+    @if (feedQuery().trim()) {
+      <p class="community-feed-count" aria-live="polite">
+        Pasujące w załadowanych aktualnościach: {{ visibleFeedItems().length }}
+      </p>
+    }
+    @if (articleFeedError()) {
+      <app-retry-notice
+        class="mb-3"
+        message="Nie udało się pobrać artykułów ze szkół."
+        (retry)="retryArticles()"
+      />
+    }
+    @if (articleFeedLoadingMore()) {
+      <p class="community-training-loading" role="status">Pobieramy artykuły ze szkół…</p>
+    }
+    @if (courseUpdatesError()) {
+      <app-retry-notice
+        class="mb-3"
+        message="Nie udało się sprawdzić wiadomości dla kursantów. Pozostałe treści nadal są dostępne."
+        (retry)="loadCourseUpdates()"
+      />
+    }
+    @if (postsError()) {
+      <app-retry-notice class="mb-5" [message]="error" (retry)="retryPosts()" />
+    } @else if (error) {
+      <p
+        role="alert"
+        class="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+      >
         {{ error }}
       </p>
     }
+    @if (postsLoading()) {
+      <p role="status">Ładujemy aktualności…</p>
+    }
     <div class="space-y-5">
-      @for (post of posts(); track post.id) {
-        <article class="barkly-card overflow-hidden">
-          <div class="p-5">
-            <div class="flex items-center gap-3">
-              <div
-                class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 font-bold text-emerald-800"
-              >
-                {{ post.dogName.slice(0, 1) }}
-              </div>
-              <div>
-                <a
-                  [routerLink]="['/dogs', post.dogId]"
-                  class="font-semibold hover:text-emerald-800"
-                  >{{ post.dogName }}</a
-                >
-                <p class="text-sm text-stone-500">
-                  autor: {{ post.ownerDisplayName }} ·
-                  {{ post.publishedAt | date: 'dd.MM, HH:mm' }}
-                </p>
-              </div>
-            </div>
-            @if (post.mine) {
-              <button
-                type="button"
-                class="mt-2 text-sm text-stone-500 hover:text-red-700"
-                (click)="deletePost(post)"
-              >
-                Usuń aktualność
-              </button>
-            }
-            <p class="mt-4 whitespace-pre-wrap leading-7 text-stone-700">{{ post.content }}</p>
-          </div>
-          @if (post.hasImage) {
-            <div class="px-5 pb-5"><app-image-gallery [images]="galleryImages(post)" /></div>
-          }
-          <div class="border-t border-stone-100 px-5 py-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                class="min-h-11 rounded-full px-3 py-1 text-sm hover:bg-rose-50"
-                [class.bg-rose-100]="post.myReaction === 'HEART'"
-                (click)="react(post, 'HEART')"
-                [disabled]="!auth.currentUser()"
-              >
-                ❤️ {{ reactionCount(post, 'HEART') || '' }}
-              </button>
-              <button
-                type="button"
-                class="min-h-11 rounded-full px-3 py-1 text-sm hover:bg-amber-50"
-                [class.bg-amber-100]="post.myReaction === 'THUMBS_UP'"
-                (click)="react(post, 'THUMBS_UP')"
-                [disabled]="!auth.currentUser()"
-              >
-                👍 {{ reactionCount(post, 'THUMBS_UP') || '' }}
-              </button>
-              <button
-                type="button"
-                class="min-h-11 rounded-full px-3 py-1 text-sm hover:bg-lime-50"
-                [class.bg-lime-200]="post.myReaction === 'PAW'"
-                (click)="react(post, 'PAW')"
-                [disabled]="!auth.currentUser()"
-              >
-                🐾 {{ reactionCount(post, 'PAW') || '' }}
-              </button>
-              <button
-                type="button"
-                class="ml-auto min-h-11 text-sm font-medium text-stone-600 hover:text-emerald-800"
-                (click)="toggleComments(post)"
-              >
-                {{ post.commentCount }} {{ post.commentCount === 1 ? 'komentarz' : 'komentarzy' }}
-              </button>
-            </div>
-            @if (expandedComments().has(post.id)) {
-              <div class="mt-4 space-y-3 border-t border-stone-100 pt-4">
-                @for (comment of commentsByPost()[post.id] ?? []; track comment.id) {
-                  <div class="rounded-xl bg-stone-50 px-3 py-2">
-                    <div class="flex items-start justify-between gap-3">
-                      <p class="min-w-0 text-sm">
-                        <span class="font-semibold break-words">{{
-                          comment.authorDisplayName
-                        }}</span>
-                        <span class="break-words text-stone-400"
-                          >· {{ comment.publishedAt | date: 'dd.MM, HH:mm' }}</span
-                        >
-                      </p>
-                      @if (comment.mine) {
-                        <button
-                          type="button"
-                          class="text-xs text-stone-500 hover:text-red-700"
-                          (click)="deleteComment(post, comment)"
-                        >
-                          Usuń
-                        </button>
-                      }
-                    </div>
-                    <p class="mt-1 whitespace-pre-wrap text-sm text-stone-700">
-                      {{ comment.content }}
+      @for (item of visibleFeedItems(); track item.key) {
+        @if (item.kind === 'post') {
+          @let post = item.post;
+          <article class="community-post" [id]="'post-' + post.id">
+            <div class="community-story" [class.has-image]="post.hasImage">
+              <div class="community-post-body">
+                <div class="flex items-center gap-3">
+                  <div
+                    class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#e4e0f0] font-bold text-[#51477f]"
+                  >
+                    @if (dogAvatars()[post.dogId]; as avatar) {
+                      <img
+                        [src]="avatar"
+                        alt=""
+                        class="h-full w-full object-cover"
+                        (error)="removeDogAvatar(post.dogId)"
+                      />
+                    } @else {
+                      {{ post.dogName.slice(0, 1) }}
+                    }
+                  </div>
+                  <div class="min-w-0 [overflow-wrap:anywhere]">
+                    <a
+                      [routerLink]="['/dogs', post.dogId]"
+                      class="font-semibold hover:text-[#51477f]"
+                      >{{ post.dogName }}</a
+                    >
+                    <p class="text-sm text-slate-500">
+                      autor: {{ post.ownerDisplayName }} ·
+                      <time [attr.datetime]="post.publishedAt">{{
+                        post.publishedAt | date: 'dd.MM, HH:mm'
+                      }}</time>
                     </p>
                   </div>
-                } @empty {
-                  <p class="text-sm text-stone-500">Jeszcze bez komentarzy — zacznij rozmowę.</p>
+                </div>
+                @if (post.mine) {
+                  <button
+                    type="button"
+                    class="mt-2 text-sm text-slate-500 hover:text-red-700"
+                    [disabled]="deletingPosts().has(post.id)"
+                    (click)="deletePost(post)"
+                  >
+                    {{ deletingPosts().has(post.id) ? 'Usuwanie…' : 'Usuń aktualność' }}
+                  </button>
                 }
-                @if (auth.currentUser()) {
-                  <form class="flex flex-col gap-2 sm:flex-row" (ngSubmit)="addComment(post)">
-                    <input
-                      class="barkly-input min-w-0 flex-1"
-                      maxlength="1000"
-                      placeholder="Napisz komentarz…"
-                      [ngModel]="commentDrafts()[post.id] ?? ''"
-                      (ngModelChange)="setCommentDraft(post.id, $event)"
-                      [name]="'comment-' + post.id"
-                    />
-                    <button
-                      type="submit"
-                      class="barkly-button w-full sm:w-auto"
-                      [disabled]="sendingCommentFor() === post.id"
-                    >
-                      Wyślij
-                    </button>
-                  </form>
-                } @else {
-                  <p class="text-sm text-stone-500">
-                    Zaloguj się, aby dodać komentarz lub reakcję.
-                  </p>
-                }
+                <p
+                  class="mt-4 whitespace-pre-wrap leading-7 text-slate-700 [overflow-wrap:anywhere]"
+                >
+                  {{ post.content }}
+                </p>
               </div>
+              @if (post.hasImage) {
+                <div class="community-post-image">
+                  <app-image-gallery [images]="galleryImages(post)" />
+                </div>
+              }
+            </div>
+            <div class="community-post-actions">
+              @if (post.reactions.length) {
+                <button
+                  type="button"
+                  class="text-sm font-medium text-[#51477f]"
+                  (click)="showReactionPeople(post)"
+                  [attr.aria-expanded]="reactionPostId() === post.id"
+                >
+                  Kto zareagował?
+                </button>
+                @if (reactionPostId() === post.id) {
+                  <div class="mt-2 text-sm" role="status">
+                    @if (reactionPeopleLoading()) {
+                      Ładujemy reakcje…
+                    } @else if (reactionPeople(); as people) {
+                      @for (person of people; track $index) {
+                        <span class="mr-3"
+                          >{{ person.displayName }}
+                          {{
+                            person.reactionType === 'HEART'
+                              ? '· serce'
+                              : person.reactionType === 'PAW'
+                                ? '· łapka'
+                                : '· super'
+                          }}</span
+                        >
+                      } @empty {
+                        Nikt jeszcze nie zareagował.
+                      }
+                    }
+                    <button
+                      type="button"
+                      class="ml-2 text-[#51477f]"
+                      (click)="closeReactionPeople()"
+                    >
+                      Zamknij
+                    </button>
+                  </div>
+                }
+              }
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  class="min-h-11 rounded-full px-3 py-1 text-sm hover:bg-rose-50"
+                  [class.bg-rose-100]="post.myReaction === 'HEART'"
+                  (click)="react(post, 'HEART')"
+                  aria-label="Zareaguj sercem"
+                  title="Serce"
+                  [attr.aria-pressed]="post.myReaction === 'HEART'"
+                  [disabled]="!auth.currentUser() || reactingTo().has(post.id)"
+                  [attr.aria-busy]="reactingTo().has(post.id)"
+                >
+                  <app-icon name="heart" /> <span>{{ reactionCount(post, 'HEART') || '' }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="min-h-11 rounded-full px-3 py-1 text-sm hover:bg-amber-50"
+                  [class.bg-amber-100]="post.myReaction === 'THUMBS_UP'"
+                  (click)="react(post, 'THUMBS_UP')"
+                  aria-label="Zareaguj kciukiem"
+                  title="Super"
+                  [attr.aria-pressed]="post.myReaction === 'THUMBS_UP'"
+                  [disabled]="!auth.currentUser() || reactingTo().has(post.id)"
+                  [attr.aria-busy]="reactingTo().has(post.id)"
+                >
+                  <app-icon name="thumb" />
+                  <span>{{ reactionCount(post, 'THUMBS_UP') || '' }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="min-h-11 rounded-full px-3 py-1 text-sm hover:bg-sky-50"
+                  [class.bg-sky-200]="post.myReaction === 'PAW'"
+                  (click)="react(post, 'PAW')"
+                  aria-label="Zareaguj łapką"
+                  title="Łapka"
+                  [attr.aria-pressed]="post.myReaction === 'PAW'"
+                  [disabled]="!auth.currentUser() || reactingTo().has(post.id)"
+                  [attr.aria-busy]="reactingTo().has(post.id)"
+                >
+                  <app-icon name="paw" /> <span>{{ reactionCount(post, 'PAW') || '' }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="ml-auto min-h-11 text-sm font-medium text-slate-600 hover:text-[#51477f]"
+                  [disabled]="loadingCommentsFor().has(post.id)"
+                  [attr.aria-expanded]="expandedComments().has(post.id)"
+                  [attr.aria-controls]="'comments-' + post.id"
+                  (click)="toggleComments(post)"
+                >
+                  <app-icon name="chat" />
+                  @if (loadingCommentsFor().has(post.id)) {
+                    Ładowanie komentarzy…
+                  } @else {
+                    {{ post.commentCount }} {{ commentCountLabel(post.commentCount) }}
+                  }
+                </button>
+              </div>
+              @if (expandedComments().has(post.id)) {
+                <div
+                  [id]="'comments-' + post.id"
+                  class="mt-4 space-y-3 border-t border-slate-100 pt-4"
+                >
+                  @if (loadingCommentsFor().has(post.id)) {
+                    <p class="py-2 text-sm text-slate-500" role="status" aria-live="polite">
+                      Ładowanie komentarzy…
+                    </p>
+                  } @else {
+                    @for (comment of commentsByPost()[post.id] ?? []; track comment.id) {
+                      <div class="rounded-xl bg-slate-50 px-3 py-2">
+                        <div class="flex items-start justify-between gap-3">
+                          <p class="min-w-0 text-sm">
+                            <span class="font-semibold break-words">{{
+                              comment.authorDisplayName
+                            }}</span>
+                            <span class="break-words text-slate-400"
+                              >· {{ comment.publishedAt | date: 'dd.MM, HH:mm' }}</span
+                            >
+                          </p>
+                          @if (comment.mine) {
+                            <button
+                              type="button"
+                              class="text-xs text-slate-500 hover:text-red-700"
+                              [disabled]="deletingComments().has(comment.id)"
+                              (click)="deleteComment(post, comment)"
+                            >
+                              Usuń
+                            </button>
+                          }
+                        </div>
+                        <p
+                          class="mt-1 whitespace-pre-wrap text-sm text-slate-700 [overflow-wrap:anywhere]"
+                        >
+                          {{ comment.content }}
+                        </p>
+                      </div>
+                    } @empty {
+                      <p class="text-sm text-slate-500">
+                        Jeszcze bez komentarzy — zacznij rozmowę.
+                      </p>
+                    }
+                  }
+                  @if (auth.currentUser()) {
+                    <form class="flex flex-col gap-2 sm:flex-row" (ngSubmit)="addComment(post)">
+                      <input
+                        class="barkly-input min-w-0 flex-1"
+                        maxlength="1000"
+                        placeholder="Napisz komentarz…"
+                        [ngModel]="commentDrafts()[post.id] ?? ''"
+                        (ngModelChange)="setCommentDraft(post.id, $event)"
+                        [name]="'comment-' + post.id"
+                        [disabled]="sendingCommentFor() === post.id"
+                        aria-label="Treść komentarza"
+                      />
+                      <button
+                        type="submit"
+                        class="barkly-button w-full sm:w-auto"
+                        [disabled]="
+                          sendingCommentFor() !== null || !commentDrafts()[post.id]?.trim()
+                        "
+                      >
+                        {{ sendingCommentFor() === post.id ? 'Wysyłanie…' : 'Wyślij' }}
+                      </button>
+                    </form>
+                  } @else {
+                    <p class="text-sm text-slate-500">
+                      Zaloguj się, aby dodać komentarz lub reakcję.
+                    </p>
+                  }
+                </div>
+              }
+              @if (commentErrors()[post.id]; as commentError) {
+                <p class="mt-2 text-sm text-red-700" role="alert">{{ commentError }}</p>
+              }
+            </div>
+          </article>
+        } @else if (item.kind === 'update') {
+          @let update = item.update;
+          <article class="community-course-update">
+            <div class="community-course-update-icon" aria-hidden="true">
+              <app-icon name="people" />
+            </div>
+            <div class="community-training-card-copy">
+              <p class="community-course-update-badge">Wiadomość dla kursantów</p>
+              <h3>
+                <a [routerLink]="['/trainings', update.trainingId]">{{ update.trainingTitle }}</a>
+              </h3>
+              <p class="community-course-update-message">{{ update.message }}</p>
+              <p class="community-training-meta">
+                {{ update.createdAt | date: 'd MMMM yyyy · HH:mm' }}
+                · trening {{ update.startAt | date: 'd MMMM yyyy' }}
+              </p>
+            </div>
+            <a class="community-training-open" [routerLink]="['/trainings', update.trainingId]">
+              Otwórz
+            </a>
+          </article>
+        } @else {
+          @let article = item.article;
+          <article class="community-article-card">
+            @if (articleImage(article); as image) {
+              @if (!failedArticleImages().has(article.id)) {
+                <img
+                  [src]="image"
+                  [alt]="''"
+                  loading="lazy"
+                  (error)="articleImageFailed(article.id)"
+                />
+              }
             }
-          </div>
-        </article>
+            <div class="community-article-copy">
+              <p class="community-article-badge">Artykuł ze szkoły</p>
+              <h3>
+                <a [routerLink]="['/news', article.id]">{{ article.title }}</a>
+              </h3>
+              <p>{{ articleExcerpt(article) }}</p>
+              <small>
+                @if (article.schoolSlug) {
+                  <a [routerLink]="['/schools', article.schoolSlug]">{{ article.schoolName }}</a>
+                } @else {
+                  {{ article.schoolName }}
+                }
+                ·
+                <time [attr.datetime]="article.publishedAt">{{
+                  article.publishedAt | date: 'd MMMM yyyy · HH:mm'
+                }}</time>
+              </small>
+            </div>
+            <a class="community-training-open" [routerLink]="['/news', article.id]">Czytaj</a>
+          </article>
+        }
       } @empty {
-        <p class="rounded-2xl border border-dashed border-stone-300 p-8 text-center text-stone-500">
-          Zacznij rozmowę: zadaj pytanie lub podziel się postępami ze swoim psem.
-        </p>
+        @if (!postsLoading() && !articleFeedLoading() && !courseUpdatesLoading() && !error) {
+          <p
+            class="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-slate-500"
+          >
+            {{
+              posts().length || courseUpdates().length || articles().length
+                ? 'Nie znaleźliśmy pasujących historii.'
+                : articleFeedError() || courseUpdatesError()
+                  ? 'Nie udało się pobrać części aktualności. Możesz spróbować ponownie powyżej.'
+                  : 'Zacznij rozmowę: zadaj pytanie lub podziel się postępami ze swoim psem.'
+            }}
+          </p>
+        }
       }
+      @if (feedHasMore()) {
+        <div class="flex justify-center py-3">
+          <button
+            type="button"
+            class="barkly-button-secondary min-w-48"
+            [disabled]="feedLoadingMore()"
+            (click)="loadMoreFeed()"
+          >
+            {{ feedLoadingMore() ? 'Ładowanie…' : 'Pokaż więcej aktualności' }}
+          </button>
+        </div>
+      }
+      <div #feedSentinel class="community-feed-sentinel" aria-hidden="true"></div>
     </div>
+  }
+  @if (pendingDeletePost(); as post) {
+    <app-confirm-dialog
+      title="Usuń publikację"
+      [message]="'Usunąć publikację psa ' + post.dogName + '? Tej czynności nie można cofnąć.'"
+      confirmLabel="Usuń publikację"
+      [busy]="deletingPosts().has(post.id)"
+      [error]="deletePostError()"
+      (closed)="cancelDeletePost()"
+      (confirmed)="confirmDeletePost()"
+    />
+  }
+  @if (pendingDeleteComment(); as pending) {
+    <app-confirm-dialog
+      title="Usuń komentarz"
+      [message]="'Usunąć Twój komentarz pod publikacją psa ' + pending.post.dogName + '?'"
+      confirmLabel="Usuń komentarz"
+      [busy]="deletingComments().has(pending.comment.id)"
+      [error]="deleteCommentError()"
+      (closed)="cancelDeleteComment()"
+      (confirmed)="confirmDeleteComment()"
+    />
   }
 </section>

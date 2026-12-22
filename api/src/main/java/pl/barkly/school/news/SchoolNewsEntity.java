@@ -57,6 +57,10 @@ public class SchoolNewsEntity {
         return school.getName();
     }
 
+    public String getSchoolSlug() {
+        return school.getSlug();
+    }
+
     public Long getAuthorId() {
         return author.getId();
     }

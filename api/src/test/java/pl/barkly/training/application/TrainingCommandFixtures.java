@@ -1,6 +1,5 @@
 package pl.barkly.training.application;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import org.springframework.http.HttpStatus;
@@ -50,7 +49,7 @@ class TrainingCommandFixtures {
 
     static TrainingCommandFixtures managedSchool() {
         var scenario = new TrainingCommandFixtures();
-        when(scenario.trainings.save(any(TrainingEntity.class)))
+        when(scenario.trainings.saveAll(anyList()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         return scenario;
     }
@@ -64,8 +63,7 @@ class TrainingCommandFixtures {
     static TrainingCommandFixtures existingPaidTraining() {
         var scenario = new TrainingCommandFixtures();
         scenario.entity = new TrainingEntity(scenario.request("PAID", "80.50", scenario.start));
-        when(scenario.trainings.findByIdAndDeletedAtIsNull(7L))
-                .thenReturn(Optional.of(scenario.entity));
+        when(scenario.trainings.findActiveForUpdate(7L)).thenReturn(Optional.of(scenario.entity));
         when(scenario.bookings.countByTrainingIdAndDeletedAtIsNull(7L)).thenReturn(3);
         return scenario;
     }
@@ -78,7 +76,7 @@ class TrainingCommandFixtures {
 
     static TrainingCommandFixtures missingTraining() {
         var scenario = new TrainingCommandFixtures();
-        when(scenario.trainings.findByIdAndDeletedAtIsNull(7L)).thenReturn(Optional.empty());
+        when(scenario.trainings.findActiveForUpdate(7L)).thenReturn(Optional.empty());
         return scenario;
     }
 

@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.*;
 import pl.barkly.user.UserService;
 
 @RestController
-@RequestMapping("/api/my/school-subscriptions/{schoolId}")
+@RequestMapping("/api/my/school-subscriptions")
 class SchoolSubscriptionController {
     private final SchoolSubscriptionRepository subscriptions;
     private final SchoolService schools;
@@ -20,19 +20,24 @@ class SchoolSubscriptionController {
     }
 
     @GetMapping
+    java.util.List<pl.barkly.school.api.SchoolResponse> list() {
+        return schools.findSubscribed();
+    }
+
+    @GetMapping("/{schoolId}")
     boolean subscribed(@PathVariable Long schoolId) {
         schools.findEntityWithOwner(schoolId);
         return subscriptions.existsByUserIdAndSchoolId(users.currentUser().getId(), schoolId);
     }
 
-    @PutMapping
+    @PutMapping("/{schoolId}")
     @Transactional
     void subscribe(@PathVariable Long schoolId) {
         schools.findEntityWithOwner(schoolId);
         subscriptions.subscribe(users.currentUser().getId(), schoolId);
     }
 
-    @DeleteMapping
+    @DeleteMapping("/{schoolId}")
     @Transactional
     void unsubscribe(@PathVariable Long schoolId) {
         schools.findEntityWithOwner(schoolId);

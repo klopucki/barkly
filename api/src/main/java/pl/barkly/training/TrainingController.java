@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import pl.barkly.query.PageResponse;
+import pl.barkly.school.SchoolService;
 import pl.barkly.training.api.TrainingCreateRequest;
 import pl.barkly.training.api.TrainingResponse;
 
@@ -24,8 +25,11 @@ class TrainingController {
 
     private final TrainingFacade trainingFacade;
 
-    TrainingController(TrainingFacade trainingFacade) {
+    private final SchoolService schoolService;
+
+    TrainingController(TrainingFacade trainingFacade, SchoolService schoolService) {
         this.trainingFacade = trainingFacade;
+        this.schoolService = schoolService;
     }
 
     @GetMapping("/api/trainings")
@@ -33,13 +37,39 @@ class TrainingController {
         return trainingFacade.findTrainings();
     }
 
+    @GetMapping("/api/my/schools/{schoolId}/schedule")
+    List<TrainingResponse> schoolSchedule(
+            @PathVariable Long schoolId,
+            @RequestParam java.time.LocalDateTime from,
+            @RequestParam java.time.LocalDateTime to) {
+        schoolService.requireManagementAccess(schoolService.findEntityWithOwner(schoolId));
+        return trainingFacade.findSchoolSchedule(schoolId, from, to);
+    }
+
     @GetMapping("/api/query/trainings")
     PageResponse<TrainingResponse> search(
             @RequestParam(defaultValue = "") String query,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "false") boolean favoritesOnly) {
-        return trainingFacade.searchTrainings(query, page, size, favoritesOnly);
+            @RequestParam(defaultValue = "false") boolean favoritesOnly,
+            @RequestParam(defaultValue = "false") boolean favoriteSchoolsOnly,
+            @RequestParam(defaultValue = "false") boolean subscribedSchoolsOnly,
+            @RequestParam(defaultValue = "false") boolean upcomingOnly) {
+        return trainingFacade.searchTrainings(
+                query,
+                page,
+                size,
+                favoritesOnly,
+                favoriteSchoolsOnly,
+                subscribedSchoolsOnly,
+                upcomingOnly);
+    }
+
+    @GetMapping("/api/community/trainings")
+    PageResponse<TrainingResponse> communityTrainings(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "6") int size) {
+        return trainingFacade.findCommunityTrainings(page, size);
     }
 
     @GetMapping("/api/trainings/{id}")
@@ -54,15 +84,25 @@ class TrainingController {
 
     @PutMapping("/api/trainings/{id}")
     TrainingResponse update(
-            @PathVariable Long id, @Valid @RequestBody TrainingCreateRequest request) {
-        return trainingFacade.updateTraining(id, request);
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean allFuture,
+            @RequestParam(defaultValue = "false") boolean wholeSeries,
+            @Valid @RequestBody TrainingCreateRequest request) {
+        return trainingFacade.updateTraining(id, request, allFuture, wholeSeries);
     }
 
     @DeleteMapping("/api/trainings/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteTraining(@PathVariable Long id) {
-        trainingFacade.deleteTraining(id);
+    public void deleteTraining(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean allFuture,
+            @RequestParam(defaultValue = "false") boolean wholeSeries,
+            @Valid @RequestBody(required = false) CancellationMessage body) {
+        trainingFacade.deleteTraining(
+                id, allFuture, wholeSeries, body == null ? null : body.message());
     }
+
+    record CancellationMessage(@jakarta.validation.constraints.Size(max = 1000) String message) {}
 
     @PutMapping("/api/trainings/{id}/paw")
     TrainingResponse togglePaw(@PathVariable Long id) {

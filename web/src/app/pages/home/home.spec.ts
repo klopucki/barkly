@@ -4,16 +4,29 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService, CurrentUser } from '../../features/auth/auth.service';
+import { DogService } from '../../features/dogs/dog.service';
+import { SchoolService } from '../../features/schools/school.service';
+import { TrainingService } from '../../features/trainings/training.service';
+import { Training } from '../../features/trainings/training.model';
+import { PageResult } from '../../shared/page-result';
 import { Home } from './home';
+import { of, throwError } from 'rxjs';
 
 describe('Home', () => {
   const currentUser = signal<CurrentUser | null>(null);
   const sessionResolved = signal(true);
   let http: HttpTestingController;
+  const searchTrainings = vi.fn((): import('rxjs').Observable<PageResult<Training>> =>
+    of({ items: [], page: 0, size: 4, totalItems: 0, totalPages: 0 }),
+  );
 
   beforeEach(() => {
     currentUser.set(null);
     sessionResolved.set(true);
+    searchTrainings.mockReset();
+    searchTrainings.mockReturnValue(
+      of({ items: [], page: 0, size: 4, totalItems: 0, totalPages: 0 }),
+    );
     TestBed.configureTestingModule({
       imports: [Home],
       providers: [
@@ -21,110 +34,86 @@ describe('Home', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { currentUser, sessionResolved } },
+        {
+          provide: TrainingService,
+          useValue: {
+            search$: searchTrainings,
+            communityFeed$: () => of({ items: [], page: 0, size: 6, totalItems: 0, totalPages: 0 }),
+            getMyBookings$: () => of([]),
+            getTrainingMessages$: () => of([]),
+          },
+        },
+        {
+          provide: DogService,
+          useValue: {
+            mine$: () => of([]),
+            postFeedPage$: () => of({ items: [], page: 0, size: 20, hasMore: false }),
+            one$: () => of(null),
+          },
+        },
+        {
+          provide: SchoolService,
+          useValue: {
+            all$: () => of([]),
+            searchNews$: () => of({ items: [], page: 0, size: 6, totalItems: 0, totalPages: 0 }),
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
 
-  it('shows sign-in benefits to visitors without loading private data', () => {
+  it('shows visitors the guest page without fetching private data', () => {
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Zaloguj się');
     http.expectNone('/api/my/home');
-    http.expectNone('/api/my/dogs');
   });
 
-  it('shows school activity and personal bookings for a co-manager', () => {
-    currentUser.set({ id: 1, email: 'a@example.test', displayName: 'Ala Kowalska', role: 'USER' });
+  it('shows upcoming activities and account links for a signed-in user', () => {
+    currentUser.set({ id: 1, email: 'a@example.test', displayName: 'Ala', role: 'USER' });
+    searchTrainings.mockReturnValueOnce(
+      of({
+        items: [
+          {
+            id: 8,
+            title: 'Spacer',
+            trainerName: 'Jan Kowalski',
+            startAt: '2030-01-03T10:00:00',
+            locationAddress: 'Park miejski',
+          } as Training,
+        ],
+        page: 0,
+        size: 4,
+        totalItems: 1,
+        totalPages: 1,
+      }),
+    );
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
     http.expectOne('/api/my/home').flush({
       managesSchools: true,
-      pendingInvitations: 0,
-      schoolTrainings: [
-        {
-          trainingId: 7,
-          title: 'Psie przedszkole',
-          startAt: '2030-01-02T10:00:00',
-          capacity: 8,
-          bookedCount: 2,
-          schoolId: 1,
-          schoolName: 'Szkoła',
-        },
-      ],
-      recentRegistrations: [
-        {
-          trainingId: 7,
-          trainingTitle: 'Psie przedszkole',
-          schoolName: 'Szkoła',
-          ownerName: 'Ola',
-          dogName: 'Azor',
-          createdAt: '2029-12-01T10:00:00',
-        },
-      ],
-      personalBookings: [
-        {
-          bookingId: 5,
-          trainingId: 8,
-          trainingTitle: 'Spacer',
-          dogName: 'Reks',
-          startAt: '2030-01-03T10:00:00',
-        },
-      ],
+      pendingInvitations: 1,
     });
-    http.expectOne('/api/my/dogs').flush([{ id: 1, name: 'Reks', images: [] }]);
-    http
-      .expectOne((request) => request.url === '/api/query/news')
-      .flush({ items: [], page: 0, totalPages: 0 });
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Cześć, Ala');
-    expect(text).toContain('Psie przedszkole');
-    expect(text).toContain('Ola i Azor');
     expect(text).toContain('Spacer');
-    expect(text).toContain('Reks');
+    expect(text).toContain('Park miejski');
+    expect(text).toContain('Zaproszenia do współpracy (1)');
+    expect(text).toContain('Przejdź do swojej szkoły');
   });
 
-  it('shows a useful empty state and pending invitation for a dog caregiver', () => {
+  it('distinguishes failed activities from an empty result', () => {
     currentUser.set({ id: 1, email: 'a@example.test', displayName: 'Ala', role: 'USER' });
+    searchTrainings.mockReturnValueOnce(throwError(() => new Error('offline')));
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
-    http
-      .expectOne('/api/my/home')
-      .flush({
-        managesSchools: false,
-        pendingInvitations: 1,
-        personalBookings: [],
-        schoolTrainings: [],
-        recentRegistrations: [],
-      });
-    http.expectOne('/api/my/dogs').flush([]);
-    http
-      .expectOne((request) => request.url === '/api/query/news')
-      .flush({ items: [], page: 0, totalPages: 0 });
+    http.expectOne('/api/my/home').flush({ managesSchools: false, pendingInvitations: 0 });
     fixture.detectChanges();
-    const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Masz nowe zaproszenie');
-    expect(text).toContain('Nie macie jeszcze zaplanowanych treningów');
-    expect(text).toContain('Dodaj psa');
-    expect(text).not.toContain('Nowe zapisy');
-  });
-
-  it('shows an error instead of pretending failed data is empty', () => {
-    currentUser.set({ id: 1, email: 'a@example.test', displayName: 'Ala', role: 'USER' });
-    const fixture = TestBed.createComponent(Home);
-    fixture.detectChanges();
-    http.expectOne('/api/my/home').flush({}, { status: 500, statusText: 'Error' });
-    http.expectOne('/api/my/dogs').flush([], { status: 500, statusText: 'Error' });
-    http
-      .expectOne((request) => request.url === '/api/query/news')
-      .flush({ items: [], page: 0, totalPages: 0 });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Nie udało się pobrać Twoich treningów');
-    expect(fixture.nativeElement.textContent).toContain('Nie udało się pobrać psów');
+    expect(fixture.nativeElement.textContent).toContain('Nie udało się pobrać zajęć');
     expect(fixture.nativeElement.textContent).not.toContain(
-      'Nie macie jeszcze zaplanowanych treningów',
+      'Nie ma jeszcze nadchodzących wydarzeń',
     );
   });
 });

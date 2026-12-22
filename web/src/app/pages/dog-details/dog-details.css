@@ -1,0 +1,208 @@
+:host {
+  display: block;
+}
+.dog-profile {
+  max-width: 76rem;
+  margin: auto;
+  color: #101d3c;
+}
+.dog-profile-hero {
+  display: grid;
+  grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: center;
+  padding: 1.5rem;
+  border: 1px solid #e5e0dc;
+  border-radius: 1.25rem;
+  background: white;
+}
+.dog-profile-photo {
+  display: grid;
+  min-height: 15rem;
+  height: 100%;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #f2effa;
+  color: #655a9b;
+}
+.dog-profile-photo img {
+  width: 100%;
+  height: 100%;
+  min-height: 15rem;
+  max-height: 22rem;
+  object-fit: cover;
+}
+.dog-profile-placeholder {
+  width: 4.5rem;
+  height: 4.5rem;
+  opacity: 0.7;
+}
+.dog-profile-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.dog-profile-tags span {
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: #f2effa;
+  color: #51477f;
+  font-size: 0.875rem;
+}
+.dog-profile-description {
+  margin-top: 1rem;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  color: #475569;
+}
+.dog-profile-gallery {
+  margin-top: 1.5rem;
+}
+.dog-profile-gallery h2 {
+  margin-bottom: 1rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.dog-stories {
+  margin-top: 0;
+}
+.dog-profile-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+  align-items: start;
+  gap: 2rem;
+  margin-top: 2rem;
+}
+.dog-profile-aside {
+  padding-left: 1.5rem;
+  border-left: 1px solid #e5e0dc;
+}
+.dog-profile-aside h2,
+.dog-profile-invite h2 {
+  margin-bottom: 1rem;
+  color: #101d3c;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.dog-profile-aside dl {
+  display: grid;
+  gap: 0.75rem;
+}
+.dog-profile-aside dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.dog-profile-aside dt,
+.dog-profile-aside p,
+.dog-profile-invite p {
+  color: #64748b;
+  font-size: 0.875rem;
+}
+.dog-profile-aside dd {
+  text-align: right;
+  font-weight: 600;
+}
+.dog-profile-invite a {
+  display: inline-block;
+  margin-top: 0.75rem;
+  color: #655a9b;
+  font-weight: 700;
+}
+.dog-stories-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.dog-stories-heading h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.dog-stories a {
+  color: #655a9b;
+  font-weight: 650;
+}
+.dog-story {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid #e5e0dc;
+}
+.dog-story img {
+  width: 10rem;
+  height: 7rem;
+  flex: none;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+.dog-story img[hidden] {
+  display: none;
+}
+.dog-story-meta {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+.dog-story-content {
+  margin: 0.5rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  .dog-story {
+    flex-direction: column;
+  }
+  .dog-story img {
+    width: 100%;
+    height: 13rem;
+  }
+}
+@media (max-width: 640px) {
+  .dog-profile-hero {
+    grid-template-columns: minmax(6.5rem, 0.9fr) minmax(0, 1.1fr);
+    align-items: start;
+    gap: 0.85rem;
+    padding: 1rem;
+  }
+  .dog-profile-photo,
+  .dog-profile-photo img {
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    aspect-ratio: 1;
+  }
+  .dog-profile-hero .barkly-eyebrow {
+    display: none;
+  }
+  .dog-profile-hero .barkly-page-title {
+    margin-top: 0;
+    font-size: 1.55rem;
+  }
+  .dog-profile-tags {
+    gap: 0.35rem;
+    margin-top: 0.6rem;
+  }
+  .dog-profile-tags span {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+  }
+  .dog-profile-description {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+  }
+}
+@media (max-width: 900px) {
+  .dog-profile-columns {
+    grid-template-columns: 1fr;
+  }
+  .dog-profile-aside {
+    padding: 1.5rem 0 0;
+    border-top: 1px solid #e5e0dc;
+    border-left: 0;
+  }
+}

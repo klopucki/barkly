@@ -69,6 +69,12 @@ class SecurityConfig {
                         session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .securityContext(context -> context.requireExplicitSave(false))
                 .httpBasic(AbstractHttpConfigurer::disable)
+                .exceptionHandling(
+                        exceptions ->
+                                exceptions.authenticationEntryPoint(
+                                        (request, response, error) ->
+                                                response.setStatus(
+                                                        HttpServletResponse.SC_UNAUTHORIZED)))
                 .logout(
                         logout ->
                                 logout.logoutUrl("/api/auth/logout")
@@ -91,6 +97,7 @@ class SecurityConfig {
                                         .hasRole(SUPER_ADMIN)
                                         .requestMatchers(
                                                 "/api/auth/me",
+                                                "/api/auth/me/image",
                                                 "/api/my/**",
                                                 "/api/dog-posts",
                                                 "/api/dog-posts/**",

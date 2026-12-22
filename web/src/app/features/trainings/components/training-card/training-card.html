@@ -12,19 +12,39 @@
       }
     </div>
     <h2>
-      <a [routerLink]="['/trainings', training().id]">{{ training().title }}</a>
+      <a [routerLink]="['/trainings', training().id]" [queryParams]="detailParams()">{{
+        training().title
+      }}</a>
     </h2>
     <p class="training-trainer">Prowadzący: {{ training().trainerName }}</p>
+    @if (school(); as organizer) {
+      <p class="training-trainer">
+        Szkoła: <a [routerLink]="['/schools', organizer.slug]">{{ organizer.name }}</a>
+      </p>
+    }
+    @if (training().locationAddress) {
+      <p class="training-location">
+        <app-icon name="location" />
+        <a
+          [href]="locationMapUrl()"
+          [attr.aria-label]="'Otwórz miejsce treningu na mapie: ' + training().locationAddress"
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ training().locationAddress }}</a
+        >
+      </p>
+    }
     <div class="training-actions">
       <a
         [routerLink]="['/trainings', training().id]"
+        [queryParams]="detailParams()"
         class="training-link"
         [attr.aria-label]="'Szczegóły treningu: ' + training().title"
       >
         {{ isPast() ? 'Szczegóły treningu' : 'Szczegóły i zapisy' }}
         <span aria-hidden="true">↗</span>
       </a>
-      @if (showManagementActions() && auth.currentUser()?.role !== 'USER' && auth.currentUser()) {
+      @if (showManagementActions() && auth.currentUser()) {
         <button type="button" (click)="editClicked.emit(training())">Edytuj</button>
         <button type="button" class="training-delete" (click)="deleteClicked.emit(training().id)">
           Usuń
@@ -33,16 +53,23 @@
     </div>
   </div>
 
-  <div class="training-summary">
-    <p class="text-lg font-semibold text-emerald-900">{{ trainingPriceLabel(training()) }}</p>
+  <div
+    class="training-summary"
+    [class.has-image]="training().imageKey && failedImageKey() !== training().imageKey"
+  >
+    <p class="training-price">{{ trainingPriceLabel(training()) }}</p>
     @if (isPast()) {
       <p class="training-availability">Zapisy zakończone</p>
     } @else {
-      <p class="training-availability" [class.training-capacity-low]="isCapacityLow()">
+      <p
+        class="training-availability"
+        [class.training-capacity-low]="isCapacityLow() && !isFull()"
+        [class.training-capacity-full]="isFull()"
+      >
         {{ capacityLabel() }}
       </p>
     }
-    @if (training().imageKey) {
+    @if (training().imageKey && failedImageKey() !== training().imageKey) {
       <img
         class="training-image"
         [src]="trainingImageUrl(training().imageKey!)"
@@ -50,9 +77,10 @@
         width="240"
         height="160"
         loading="lazy"
+        (error)="failedImageKey.set(training().imageKey)"
       />
     }
-    @if (auth.currentUser()) {
+    @if (auth.currentUser() && favoriteReady()) {
       <button
         type="button"
         class="training-favorite"

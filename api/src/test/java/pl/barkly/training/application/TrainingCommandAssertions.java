@@ -39,7 +39,7 @@ class TrainingCommandAssertions {
     }
 
     static void noNotifications(TrainingCommandFixtures s) {
-        verifyNoInteractions(s.notifications);
+        verify(s.notifications, never()).trainingChanged(any(), anyBoolean(), anyBoolean());
     }
 
     static void postponedAndParticipantsNotified(
@@ -52,12 +52,13 @@ class TrainingCommandAssertions {
         status(failure, HttpStatus.FORBIDDEN);
         assertThat(s.entity.toResponse().price()).isEqualByComparingTo("80.50");
         assertThat(s.entity.toResponse().priceMode()).isEqualTo("PAID");
-        verifyNoInteractions(s.notifications);
+        verify(s.notifications, never()).trainingChanged(any(), anyBoolean(), anyBoolean());
     }
 
     static void trainingNotFound(TrainingCommandFixtures s, Throwable failure) {
         status(failure, HttpStatus.NOT_FOUND);
-        verifyNoInteractions(s.notifications, s.bookings);
+        verify(s.notifications, never()).trainingChanged(any(), anyBoolean(), anyBoolean());
+        verifyNoInteractions(s.bookings);
     }
 
     private static void status(Throwable failure, HttpStatus status) {

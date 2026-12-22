@@ -1,69 +1,208 @@
+.booking-dog {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.booking-dog-photo {
+  position: relative;
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #f2effa;
+  color: #655a9b;
+}
+.booking-dog-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.booking-dog-photo img[hidden] {
+  display: none;
+}
+.training-detail-back {
+  display: inline-flex;
+  margin-bottom: 1.5rem;
+  color: #655a9b;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.training-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: clamp(1.25rem, 3vw, 3rem);
+  align-items: start;
+}
+.training-detail-content {
+  min-width: 0;
+}
+.training-reservation {
+  position: sticky;
+  top: 6rem;
+  padding: 1.5rem;
+}
+.training-reservation h2 {
+  margin-top: 0.5rem;
+  color: #101d3c;
+  font-size: 1.45rem;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+.training-reservation-price {
+  margin-top: 1rem;
+  color: #51477f;
+  font-size: 1.5rem;
+  font-weight: 750;
+}
+.training-reservation-facts {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid #e5e0dc;
+  color: #455675;
+  font-size: 0.9rem;
+}
+.training-reservation-facts p {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.training-capacity {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 1rem;
+}
+.training-capacity-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: #53627a;
+  font-size: 0.78rem;
+}
+.training-capacity-label strong {
+  color: #51477f;
+  font-size: 0.85rem;
+}
+.training-capacity-progress {
+  width: 100%;
+  height: 0.55rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: #eeeaf4;
+  color: #655a9b;
+  accent-color: #655a9b;
+}
+.training-capacity-progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #eeeaf4;
+}
+.training-capacity-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: #655a9b;
+}
+.training-capacity-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: #655a9b;
+}
+.training-reservation > .barkly-button,
+.training-reservation > .barkly-button-secondary {
+  width: 100%;
+  margin-left: 0;
+}
+.training-reservation > .barkly-button-secondary {
+  margin-top: 0.75rem;
+}
 .training-detail-hero {
   display: flex;
-  min-height: 23rem;
+  align-items: flex-start;
 }
 .training-detail-main {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: clamp(1.5rem, 4vw, 3rem);
+  padding: clamp(1.4rem, 2.5vw, 2.25rem);
+}
+.training-detail-main > button,
+.training-detail-main > label {
+  align-self: flex-start;
 }
 .training-detail-main h1 {
   margin-top: 0.75rem;
-  color: #1c1917;
-  font-size: clamp(2.2rem, 5vw, 4.1rem);
+  color: #101d3c;
+  font-size: clamp(2rem, 3.2vw, 2.75rem);
   font-weight: 700;
   letter-spacing: -0.065em;
-  line-height: 0.98;
+  line-height: 1.08;
 }
 .training-detail-trainer {
   margin-top: 1.2rem;
-  color: #57534e;
+  color: #5b6b82;
 }
 .training-detail-trainer strong {
-  color: #292524;
-}
-.training-detail-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 1.25rem;
-}
-.training-detail-tags span {
-  border-radius: 999px;
-  background: #f5f5f4;
-  padding: 0.35rem 0.65rem;
-  color: #57534e;
-  font-size: 0.78rem;
-  font-weight: 600;
+  color: #1d2c4a;
 }
 .training-detail-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 0.65rem 1.3rem;
   margin-top: 1.4rem;
-  color: #57534e;
+  color: #5b6b82;
   font-size: 0.88rem;
 }
 .training-detail-image {
   width: min(40%, 25rem);
   flex: 0 0 min(40%, 25rem);
-  background: #f0fdf4;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 0 1rem 1rem 0;
+  background: #f7f6fb;
 }
 .training-detail-image img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
+.training-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.training-detail-actions > button {
+  margin: 0;
+}
+.training-management {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid #e5e0dc;
+  border-radius: 1rem;
+  background: white;
+}
+.training-management h2 {
+  color: #101d3c;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
 .training-bookings {
   padding: 1.5rem;
-  border: 1px solid #e7e5e4;
+  border: 1px solid #e5e0dc;
   border-radius: 1.25rem;
   background: rgb(255 255 255 / 0.68);
 }
 .training-bookings h2 {
   margin-top: 0.35rem;
-  color: #1c1917;
+  color: #101d3c;
   font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -75,22 +214,29 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #d1fae5;
-  color: #065f46;
+  background: #f0edf7;
+  color: #51477f;
   font-size: 0.82rem;
   font-weight: 800;
 }
 .training-booking {
   background: white;
 }
-@media (max-width: 640px) {
-  .training-detail-hero {
-    flex-direction: column;
+@media (max-width: 950px) {
+  .training-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .training-detail-image {
-    order: -1;
-    width: 100%;
-    height: 13rem;
-    flex-basis: auto;
+  .training-reservation {
+    position: static;
+  }
+}
+@media (max-width: 520px) {
+  .training-detail-actions > button,
+  .training-detail-actions > a {
+    min-height: 2.75rem;
+  }
+  .training-management,
+  .training-bookings {
+    padding: 1rem;
   }
 }

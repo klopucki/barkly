@@ -11,7 +11,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: linear-gradient(135deg, #d9f99d, #d1fae5 58%, #fef3c7);
+  background: linear-gradient(135deg, #f0edf7, #f7f6fb 58%, #eee9f6);
   color: rgb(6 78 59 / 0.6);
   font-size: 4.5rem;
 }
@@ -20,31 +20,45 @@
   height: 100%;
   object-fit: cover;
 }
+.school-cover-icon {
+  width: 4.5rem;
+  height: 4.5rem;
+  color: #655a9b;
+}
 .school-profile-intro {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 2.5rem;
+  padding: 1.8rem;
 }
 .school-profile-intro h1 {
   margin-top: 0.6rem;
-  color: #1c1917;
-  font-size: clamp(2.1rem, 5vw, 3.6rem);
+  color: #101d3c;
+  font-size: clamp(2rem, 4vw, 3rem);
   font-weight: 700;
   letter-spacing: -0.06em;
   line-height: 1;
 }
 .school-profile-address {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   margin-top: 1.25rem;
-  color: #57534e;
+  color: #5b6b82;
 }
-.school-profile [role='tablist'] {
+.school-profile .school-tabs {
   padding: 0 0.5rem;
   border-radius: 1rem;
   background: rgb(255 255 255 / 0.6);
 }
-.school-profile [role='tablist'] button {
+.school-profile .school-tabs button {
   border-bottom-width: 3px;
+  flex: none;
+  scroll-snap-align: start;
+}
+.school-profile .school-tabs {
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
 }
 .school-about-grid {
   display: grid;
@@ -53,37 +67,29 @@
 }
 .school-about-card {
   padding: 1.5rem;
-  border: 1px solid #e7e5e4;
+  border: 1px solid #e5e0dc;
   border-radius: 1rem;
   background: rgb(255 255 255 / 0.72);
 }
 .school-about-card h2 {
   margin-top: 0.55rem;
-  color: #1c1917;
+  color: #101d3c;
   font-size: 1.4rem;
   font-weight: 700;
   letter-spacing: -0.04em;
 }
 .school-about-card > p:last-child {
   margin-top: 1rem;
-  color: #57534e;
+  color: #5b6b82;
   line-height: 1.65;
 }
 .school-news-preview {
   display: -webkit-box;
   overflow: hidden;
-  color: #57534e;
+  color: #5b6b82;
   cursor: pointer;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-}
-.school-news-card {
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
-}
-.school-news-card:hover {
-  border-color: #86efac;
 }
 @media (max-width: 640px) {
   .school-profile-header {
@@ -106,20 +112,20 @@
   flex-wrap: wrap;
   gap: 1rem;
   padding: 1.4rem 1.7rem;
-  border: 1px solid #d6e9da;
+  border: 1px solid #ded9ec;
   border-radius: 1.25rem;
-  background: #f1f8ed;
+  background: #f7f6fb;
 }
 .school-profile-actions:empty {
   display: none;
 }
 .school-profile-actions strong {
-  color: #163d2a;
+  color: #302c44;
   font-size: 1.05rem;
 }
 .school-profile-actions p {
   margin-top: 0.25rem;
-  color: #54665a;
+  color: #58667c;
   font-size: 0.9rem;
 }
 .school-story-layout {
@@ -134,7 +140,7 @@
 .school-profile-copy h2,
 .school-history-content h2 {
   margin-top: 0.5rem;
-  color: #1c1917;
+  color: #101d3c;
   font-size: clamp(1.8rem, 3vw, 2.5rem);
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -142,12 +148,18 @@
 .school-profile-copy > p:not(.barkly-eyebrow),
 .school-history-content > p:not(.barkly-eyebrow) {
   margin-top: 1rem;
-  color: #57534e;
+  color: #5b6b82;
   line-height: 1.75;
+}
+.school-profile-copy h3 {
+  margin-top: 1.5rem;
+  color: #101d3c;
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 .school-history-card {
   overflow: hidden;
-  border: 1px solid #e7e5e4;
+  border: 1px solid #e5e0dc;
   border-radius: 1.5rem;
   background: #faf8f2;
 }
@@ -162,7 +174,7 @@
 .school-photo-action {
   display: inline-block;
   margin: 1rem 0.8rem 0 0;
-  color: #065f46;
+  color: #51477f;
   font-weight: 600;
   cursor: pointer;
 }
@@ -172,7 +184,7 @@
 }
 .school-message-panel {
   padding: 1.5rem;
-  border: 1px solid #e7e5e4;
+  border: 1px solid #e5e0dc;
   border-radius: 1.25rem;
   background: white;
 }
@@ -180,7 +192,7 @@
   margin-top: 0;
   font-size: 1.4rem;
   font-weight: 700;
-  color: #14532d;
+  color: #51477f;
 }
 .school-message-panel app-message-form {
   display: block;
@@ -193,14 +205,14 @@
 .school-message-panel article {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid #e7e5e4;
+  border-top: 1px solid #e5e0dc;
 }
 .school-message-panel time {
   color: #78716c;
   font-size: 0.8rem;
 }
 .school-message-panel a {
-  color: #047857;
+  color: #655a9b;
   font-size: 0.85rem;
 }
 @media (max-width: 700px) {
@@ -208,7 +220,22 @@
     grid-template-columns: 1fr;
     gap: 1rem;
   }
-  .school-profile-actions .barkly-button {
+  .school-profile-actions {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 1.1rem;
+    gap: 0.65rem;
+  }
+  .school-profile-actions :is(.barkly-button, button, label) {
     width: 100%;
+    min-height: 2.75rem;
+    justify-content: center;
+    text-align: center;
+  }
+  .school-photo-action {
+    min-height: 2.75rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid #ded9ec;
+    border-radius: 0.75rem;
   }
 }

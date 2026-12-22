@@ -1,6 +1,7 @@
 package pl.barkly.dog;
 
 import org.springframework.core.io.Resource;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -10,7 +11,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import pl.barkly.dog.api.DogPostCommentRequest;
 import pl.barkly.dog.api.DogPostCommentResponse;
+import pl.barkly.dog.api.DogPostFeedPage;
 import pl.barkly.dog.api.DogPostResponse;
+import pl.barkly.dog.api.PostReactionPerson;
 import pl.barkly.dog.api.PostReactionRequest;
 import pl.barkly.dog.api.PostReactionSummary;
 import pl.barkly.training.image.TrainingImageStorage;
@@ -50,11 +53,38 @@ class DogPostService {
 
     @Transactional(readOnly = true)
     List<DogPostResponse> feed() {
+        return feed(null, false);
+    }
+
+    @Transactional(readOnly = true)
+    List<DogPostResponse> feed(Long dogId, boolean mine) {
         UserEntity user = users.currentUser();
-        return posts.findFeed().stream()
+        var candidates =
+                dogId != null
+                        ? posts.findFeedByDogId(dogId)
+                        : mine ? posts.findFeedByAuthorId(user.getId()) : posts.findFeed();
+        return candidates.stream()
                 .filter(post -> canView(post.getDog(), user))
+                .filter(post -> !mine || post.getAuthor().getId().equals(user.getId()))
                 .map(this::response)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    DogPostFeedPage feedPage(int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.clamp(size, 1, 50);
+        UserEntity user = users.currentUser();
+        var candidates = posts.findFeed(PageRequest.of(safePage, safeSize));
+        List<DogPostEntity> visible =
+                candidates.getContent().stream()
+                        .filter(post -> canView(post.getDog(), user))
+                        .toList();
+        return new DogPostFeedPage(
+                visible.stream().limit(safeSize).map(this::response).toList(),
+                safePage,
+                safeSize,
+                candidates.hasNext());
     }
 
     @Transactional
@@ -135,6 +165,18 @@ class DogPostService {
                                         new DogPostReactionEntity(
                                                 post, user, request.reactionType())));
         return response(post);
+    }
+
+    @Transactional(readOnly = true)
+    List<PostReactionPerson> reactionPeople(Long id) {
+        visiblePost(id);
+        return reactions.findAllByPost_Id(id).stream()
+                .map(
+                        reaction ->
+                                new PostReactionPerson(
+                                        reaction.getUser().getDisplayName(),
+                                        reaction.getReactionType()))
+                .toList();
     }
 
     @Transactional(readOnly = true)

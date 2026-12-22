@@ -55,8 +55,94 @@ public class NotificationService {
                 LocalDateTime.now());
     }
 
-    public void trainingChanged(TrainingEntity training, boolean cancelled, boolean dateChanged) {
+    public void bookingDecision(Long userId, BookingEntity booking, TrainingEntity training) {
+        boolean confirmed = "CONFIRMED".equals(booking.getStatus());
+        notifications.insertBookingDecision(
+                userId,
+                training.getId(),
+                "booking-decision:" + booking.getId(),
+                confirmed ? "BOOKING_CONFIRMED" : "BOOKING_DECLINED",
+                confirmed
+                        ? "Trener potwierdził udział psa "
+                                + booking.getDogName()
+                                + " w „"
+                                + training.getTitle()
+                                + "” — "
+                                + DATE.format(training.getStartAt())
+                                + "."
+                        : "Trener nie może przyjąć psa "
+                                + booking.getDogName()
+                                + " na „"
+                                + training.getTitle()
+                                + "”.",
+                "/trainings/" + training.getId(),
+                LocalDateTime.now());
+    }
+
+    public void bookingRequested(Long managerId, BookingEntity booking, TrainingEntity training) {
+        notifications.insertBookingDecision(
+                managerId,
+                training.getId(),
+                "booking-request:" + booking.getId(),
+                "BOOKING_REQUESTED",
+                booking.getOwnerName()
+                        + " zgłosił psa "
+                        + booking.getDogName()
+                        + " na „"
+                        + training.getTitle()
+                        + "”. Potwierdź lub odrzuć udział.",
+                "/trainings/" + training.getId(),
+                LocalDateTime.now());
+    }
+
+    public void bookingCancelledByParticipant(
+            Long managerId, BookingEntity booking, TrainingEntity training) {
+        notifications.insertBookingDecision(
+                managerId,
+                training.getId(),
+                "booking-cancelled-by-participant:" + booking.getId(),
+                "BOOKING_CANCELLED",
+                "Opiekun odwołał udział psa "
+                        + booking.getDogName()
+                        + " w „"
+                        + training.getTitle()
+                        + "” — zwolniło się miejsce.",
+                "/trainings/" + training.getId(),
+                LocalDateTime.now());
+    }
+
+    public void bookingCancelledBySchool(
+            Long userId, BookingEntity booking, TrainingEntity training) {
+        notifications.insertBookingDecision(
+                userId,
+                training.getId(),
+                "booking-cancelled-by-school:" + booking.getId(),
+                "BOOKING_CANCELLED",
+                "Szkoła odwołała zapis psa "
+                        + booking.getDogName()
+                        + " na „"
+                        + training.getTitle()
+                        + "” — "
+                        + DATE.format(training.getStartAt())
+                        + ".",
+                "/trainings/" + training.getId(),
+                LocalDateTime.now());
+    }
+
+    public void lockTrainingChanges() {
         notifications.lockReminderDelivery();
+    }
+
+    public void trainingChanged(TrainingEntity training, boolean cancelled, boolean dateChanged) {
+        trainingChanged(training, cancelled, dateChanged, null);
+    }
+
+    public void trainingChanged(
+            TrainingEntity training,
+            boolean cancelled,
+            boolean dateChanged,
+            String cancellationMessage) {
+        lockTrainingChanges();
         if (cancelled || dateChanged) {
             notifications.deleteUnreadReminders(training.getId());
         }
@@ -72,6 +158,9 @@ public class NotificationService {
                                 + "”. Aktualny termin: "
                                 + DATE.format(training.getStartAt())
                                 + ". Sprawdź szczegóły.";
+        if (cancelled && cancellationMessage != null && !cancellationMessage.isBlank()) {
+            message += "\n\n" + cancellationMessage.strip();
+        }
         notifications.insertForTrainingParticipants(
                 training.getId(),
                 "training:" + UUID.randomUUID(),

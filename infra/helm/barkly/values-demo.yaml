@@ -4,6 +4,7 @@ api:
     repository: ghcr.io/klopucki/barkly-api
     pullPolicy: IfNotPresent
   replicas: 1
+  timeZone: Europe/Warsaw
   autoscaling:
     enabled: false
   metrics:

@@ -1,77 +1,187 @@
-<section class="mx-auto max-w-3xl space-y-8 px-4 py-8">
+<section class="shared-page space-y-8">
   <header>
-    <h1 class="text-3xl font-bold">Wspólny dostęp</h1>
-    <p>Zapraszaj osoby do opieki nad psem lub zarządzania szkołą.</p>
+    <a routerLink="/me" class="shared-back">← Twoje miejsce</a>
+    <p class="barkly-eyebrow">Razem łatwiej</p>
+    <h1 class="barkly-page-title mt-2">Wspólny dostęp</h1>
+    <p class="mt-2 text-slate-600">Zapraszaj osoby do opieki nad psem lub zarządzania szkołą.</p>
   </header>
   @if (error()) {
-    <p role="alert" class="text-red-700">{{ error() }}</p>
+    <p role="alert" class="rounded-xl bg-red-50 p-4 text-red-700">
+      {{ error() }}
+      <button
+        type="button"
+        class="underline"
+        [disabled]="loading() || busy()"
+        (click)="refresh(); loadMembers()"
+      >
+        Odśwież dane
+      </button>
+    </p>
   }
   @if (message()) {
-    <p role="status" class="text-emerald-700">{{ message() }}</p>
+    <p role="status" class="text-[#51477f]">{{ message() }}</p>
   }
-  <section class="space-y-3">
-    <h2 class="text-xl font-semibold">Twoje zaproszenia</h2>
-    @for (invitation of invitations(); track invitation.type + invitation.id) {
-      <div class="flex flex-wrap items-center gap-3 rounded-lg border p-3">
-        <span
-          >{{ invitation.type === 'DOG' ? 'Pies' : 'Szkoła' }}: {{ invitation.resourceName }}</span
+  <div class="shared-layout">
+    <section class="shared-panel space-y-3">
+      <h2 #invitationsHeading class="text-xl font-semibold" tabindex="-1">Twoje zaproszenia</h2>
+      @for (invitation of invitations(); track invitation.type + invitation.id) {
+        <div class="shared-row">
+          <span class="shared-avatar" aria-hidden="true">{{
+            invitation.resourceName.charAt(0).toUpperCase()
+          }}</span>
+          <span class="shared-row-copy"
+            ><strong>{{ invitation.resourceName }}</strong
+            ><small>{{
+              invitation.type === 'DOG'
+                ? 'Zaproszenie do współopieki nad psem'
+                : 'Zaproszenie do zarządzania szkołą'
+            }}</small></span
+          >
+          <div class="shared-row-actions">
+            <button
+              #acceptButton
+              type="button"
+              class="barkly-button"
+              [attr.aria-label]="
+                'Przyjmij zaproszenie do profilu „' + invitation.resourceName + '”'
+              "
+              [attr.aria-disabled]="busy() || loading()"
+              (click)="accept(invitation, acceptButton, invitationsHeading)"
+            >
+              Przyjmij
+            </button>
+            <button
+              #rejectButton
+              type="button"
+              class="barkly-button-secondary"
+              [attr.aria-label]="'Odrzuć zaproszenie do profilu „' + invitation.resourceName + '”'"
+              [attr.aria-disabled]="busy() || loading()"
+              (click)="revoke(invitation, rejectButton, invitationsHeading)"
+            >
+              Odrzuć
+            </button>
+          </div>
+        </div>
+      } @empty {
+        @if (loading()) {
+          <p role="status">Ładowanie zaproszeń…</p>
+        } @else if (!error()) {
+          <div class="shared-empty">
+            <app-icon name="people" />
+            <strong>Nie masz oczekujących zaproszeń</strong>
+            <p>Gdy ktoś zaprosi Cię do wspólnej opieki lub zarządzania, zobaczysz to tutaj.</p>
+          </div>
+        }
+      }
+    </section>
+    <section class="shared-panel space-y-3">
+      <h2 class="text-xl font-semibold">Zarządzaj dostępem</h2>
+      <p class="text-sm text-slate-600">
+        Wybierz profil, a następnie zaproś osobę, która ma już konto w Barkly.
+      </p>
+      <label class="block"
+        >Rodzaj profilu
+        <select
+          class="barkly-input mt-2 block w-full"
+          [(ngModel)]="type"
+          [disabled]="busy() || loading()"
+          (ngModelChange)="resourceId = null; invitationError.set(''); loadMembers()"
         >
-        <button class="barkly-button" (click)="accept(invitation)">Przyjmij</button>
-        <button class="rounded border px-3 py-2" (click)="revoke(invitation)">Odrzuć</button>
-      </div>
-    } @empty {
-      <p>Nie masz oczekujących zaproszeń.</p>
-    }
-  </section>
-  <section class="space-y-3">
-    <h2 class="text-xl font-semibold">Zarządzaj dostępem</h2>
-    <label class="block"
-      >Rodzaj profilu
-      <select
-        class="block w-full rounded border p-2"
-        [(ngModel)]="type"
-        (ngModelChange)="resourceId = null; members.set([])"
-      >
-        <option value="DOG">Pies</option>
-        <option value="SCHOOL">Szkoła</option>
-      </select>
-    </label>
-    <label class="block"
-      >Profil
-      <select
-        class="block w-full rounded border p-2"
-        [(ngModel)]="resourceId"
-        (ngModelChange)="loadMembers()"
-      >
-        <option [ngValue]="null">Wybierz</option>
-        @if (type === 'DOG') {
-          @for (dog of dogs(); track dog.id) {
-            @if (dog.owner) {
+          <option value="DOG">Pies</option>
+          <option value="SCHOOL">Szkoła</option>
+        </select>
+      </label>
+      @if (!loading() && !error() && type === 'DOG' && !ownedDogs().length) {
+        <p class="text-sm text-slate-600">
+          Możesz zapraszać osoby do własnych profili psów.
+          <a routerLink="/my-dogs" [queryParams]="{ new: '1' }" class="font-semibold text-[#51477f]"
+            >Dodaj psa →</a
+          >
+        </p>
+      }
+      <label class="block"
+        >Profil
+        <select
+          class="barkly-input mt-2 block w-full"
+          [(ngModel)]="resourceId"
+          [disabled]="busy() || loading()"
+          (ngModelChange)="invitationError.set(''); loadMembers()"
+        >
+          <option [ngValue]="null">Wybierz</option>
+          @if (type === 'DOG') {
+            @for (dog of ownedDogs(); track dog.id) {
               <option [ngValue]="dog.id">{{ dog.name }}</option>
             }
+          } @else {
+            @for (school of schools(); track school.id) {
+              <option [ngValue]="school.id">{{ school.name }}</option>
+            }
           }
-        } @else {
-          @for (school of schools(); track school.id) {
-            <option [ngValue]="school.id">{{ school.name }}</option>
-          }
+        </select>
+      </label>
+      <form class="space-y-3" novalidate (ngSubmit)="invite()">
+        <label class="block"
+          >Adres e-mail istniejącego użytkownika
+          <input
+            class="barkly-input mt-2 block w-full"
+            type="email"
+            name="inviteeEmail"
+            autocomplete="email"
+            autocapitalize="none"
+            spellcheck="false"
+            [(ngModel)]="email"
+            [disabled]="loading()"
+            [readOnly]="busy()"
+            [attr.aria-describedby]="invitationError() ? 'shared-invitation-error' : null"
+            (ngModelChange)="invitationError.set('')"
+          />
+        </label>
+        @if (invitationError()) {
+          <p id="shared-invitation-error" role="alert" class="text-sm text-red-700">
+            {{ invitationError() }}
+          </p>
         }
-      </select>
-    </label>
-    <label class="block"
-      >Adres e-mail istniejącego użytkownika
-      <input class="block w-full rounded border p-2" type="email" [(ngModel)]="email" />
-    </label>
-    <button class="barkly-button" [disabled]="!resourceId || !email.trim()" (click)="invite()">
-      Zaproś
-    </button>
-    @for (member of members(); track member.type + member.id) {
-      <div class="flex flex-wrap items-center gap-3 rounded-lg border p-3">
-        <span
-          >{{ member.inviteeName }} —
-          {{ member.status === 'PENDING' ? 'oczekuje' : 'ma dostęp' }}</span
+        <button
+          type="submit"
+          class="barkly-button"
+          [disabled]="!resourceId || !email.trim() || busy() || loading()"
         >
-        <button class="rounded border px-3 py-2" (click)="revoke(member)">Cofnij dostęp</button>
-      </div>
-    }
-  </section>
+          {{ busy() ? 'Proszę czekać…' : 'Zaproś' }}
+        </button>
+      </form>
+      @if (resourceId) {
+        <h3 #membersHeading tabindex="-1" class="shared-members-heading">
+          Osoby ze wspólnym dostępem
+        </h3>
+        @if (loadingMembers()) {
+          <p role="status">Ładowanie osób z dostępem…</p>
+        } @else if (membersError()) {
+          <app-retry-notice
+            [message]="membersError()"
+            [retryDisabled]="busy() || loading()"
+            (retry)="membersHeading.focus(); loadMembers()"
+          />
+        } @else if (!members().length) {
+          <p class="text-sm text-slate-600">Nikt nie został jeszcze zaproszony do tego profilu.</p>
+        }
+      }
+      @for (member of members(); track member.type + member.id) {
+        <div class="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+          <span
+            >{{ member.inviteeName }} —
+            {{ member.status === 'PENDING' ? 'oczekuje' : 'ma dostęp' }}</span
+          >
+          <button
+            type="button"
+            class="barkly-button-secondary"
+            [disabled]="busy() || loading()"
+            (click)="revoke(member)"
+          >
+            {{ member.status === 'PENDING' ? 'Anuluj zaproszenie' : 'Cofnij dostęp' }}
+            <span class="sr-only"> dla użytkownika {{ member.inviteeName }}</span>
+          </button>
+        </div>
+      }
+    </section>
+  </div>
 </section>

@@ -1,5 +1,7 @@
-import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { AccessInvitation, AccessService } from './access.service';
 
 @Component({
@@ -17,6 +19,7 @@ import { AccessInvitation, AccessService } from './access.service';
           type="email"
           name="email"
           [(ngModel)]="email"
+          [disabled]="busy()"
           required
         />
       </label>
@@ -35,16 +38,24 @@ import { AccessInvitation, AccessService } from './access.service';
       <p role="status" class="mt-3 text-emerald-700">{{ message() }}</p>
     }
     <h3 class="mt-6 font-semibold">
-      {{ type() === 'DOG' ? 'Współopiekunowie' : 'Współwłaściciele' }}
+      {{ type() === 'DOG' ? 'Współopiekunowie' : 'Osoby współzarządzające szkołą' }}
     </h3>
     @if (loading()) {
-      <p class="mt-2 text-sm text-stone-600">Ładowanie…</p>
+      <p role="status" class="mt-2 text-sm text-stone-600">Ładowanie…</p>
+    }
+    @if (loadError()) {
+      <p role="alert" class="mt-2 text-sm text-red-700">
+        Nie udało się pobrać listy osób.
+        <button type="button" class="font-semibold underline" (click)="refresh()">
+          Spróbuj ponownie
+        </button>
+      </p>
     }
     @for (member of members(); track member.id) {
       <div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
         <span
           >{{ member.inviteeName }} —
-          {{ member.status === 'PENDING' ? 'oczekuje na zaproszenie' : 'ma dostęp' }}</span
+          {{ member.status === 'PENDING' ? 'oczekuje na odpowiedź' : 'ma dostęp' }}</span
         >
         <button
           type="button"
@@ -52,11 +63,11 @@ import { AccessInvitation, AccessService } from './access.service';
           [disabled]="busy()"
           (click)="revoke(member)"
         >
-          Cofnij dostęp
+          {{ member.status === 'PENDING' ? 'Anuluj zaproszenie' : 'Cofnij dostęp' }}
         </button>
       </div>
     } @empty {
-      @if (!loading() && !error()) {
+      @if (!loading() && !loadError()) {
         <p class="mt-2 text-sm text-stone-600">Brak zaproszonych osób.</p>
       }
     }
@@ -66,66 +77,91 @@ export class ManageAccess implements OnInit {
   readonly type = input.required<'DOG' | 'SCHOOL'>();
   readonly resourceId = input.required<number>();
   private readonly access = inject(AccessService);
+  private readonly destroyRef = inject(DestroyRef);
+  private membersRequest?: Subscription;
   readonly members = signal<AccessInvitation[]>([]);
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly loadError = signal(false);
   readonly message = signal('');
   email = '';
   ngOnInit(): void {
     this.refresh();
   }
   refresh(): void {
+    this.membersRequest?.unsubscribe();
     this.loading.set(true);
-    this.access.members(this.type(), this.resourceId()).subscribe({
-      next: (members) => {
-        this.members.set(members);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loading.set(false);
-        this.error.set('Nie udało się pobrać listy osób.');
-      },
-    });
+    this.loadError.set(false);
+    this.membersRequest = this.access
+      .members(this.type(), this.resourceId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (members) => {
+          this.members.set(members);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.loading.set(false);
+          this.loadError.set(true);
+        },
+      });
   }
   invite(): void {
     const email = this.email.trim();
     if (!email || this.busy()) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      this.error.set('Podaj poprawny adres e-mail.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.message.set('');
-    this.access.invite(this.type(), this.resourceId(), email).subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.email = '';
-        this.message.set('Zaproszenie zostało wysłane.');
-        this.refresh();
-      },
-      error: (error) => {
-        this.busy.set(false);
-        this.error.set(
-          error.status === 409
-            ? 'Ta osoba ma już dostęp lub oczekuje na zaproszenie.'
-            : 'Nie udało się wysłać zaproszenia. Sprawdź adres i spróbuj ponownie.',
-        );
-      },
-    });
+    this.access
+      .invite(this.type(), this.resourceId(), email)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.email = '';
+          this.message.set('Zaproszenie zostało wysłane.');
+          this.refresh();
+        },
+        error: (error) => {
+          this.busy.set(false);
+          this.error.set(
+            error.status === 409
+              ? 'Ta osoba ma już dostęp lub oczekuje na zaproszenie.'
+              : error.status === 404
+                ? 'Nie znaleziono konta z tym adresem e-mail.'
+                : 'Nie udało się wysłać zaproszenia. Sprawdź adres i spróbuj ponownie.',
+          );
+        },
+      });
   }
   revoke(member: AccessInvitation): void {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     this.message.set('');
-    this.access.revoke(member).subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.message.set('Dostęp został cofnięty.');
-        this.refresh();
-      },
-      error: () => {
-        this.busy.set(false);
-        this.error.set('Nie udało się cofnąć dostępu.');
-      },
-    });
+    this.access
+      .revoke(member)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.members.update((members) => members.filter((item) => item.id !== member.id));
+          this.message.set(
+            member.status === 'PENDING'
+              ? 'Zaproszenie zostało anulowane.'
+              : 'Dostęp został cofnięty.',
+          );
+          this.refresh();
+        },
+        error: () => {
+          this.busy.set(false);
+          this.error.set('Nie udało się cofnąć dostępu.');
+        },
+      });
   }
 }

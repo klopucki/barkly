@@ -1,3 +1,4 @@
+import { FavoritesService } from '../../shared/favorites.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { signal } from '@angular/core';
@@ -15,13 +16,23 @@ describe('TrainingDetails', () => {
     await TestBed.configureTestingModule({
       imports: [TrainingDetails],
       providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '1' } } } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: { get: () => '1' } },
+            paramMap: of({ get: () => '1' }),
+          },
+        },
         {
           provide: TrainingService,
           useValue: {
             getTrainingById$: () => of(null),
             getBookingsForTraining$: () => of([]),
           },
+        },
+        {
+          provide: FavoritesService,
+          useValue: { loaded: () => false, has: () => false, toggle: vi.fn() },
         },
         { provide: AuthService, useValue: { currentUser: signal(null) } },
       ],

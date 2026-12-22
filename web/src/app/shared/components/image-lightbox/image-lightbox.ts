@@ -1,4 +1,12 @@
-import { Component, HostListener, input, output } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  input,
+  OnDestroy,
+  output,
+  ViewChild,
+} from '@angular/core';
 
 @Component({
   selector: 'app-image-lightbox',
@@ -18,6 +26,7 @@ import { Component, HostListener, input, output } from '@angular/core';
           (click)="$event.stopPropagation()"
         />
         <button
+          #closeButton
           type="button"
           class="absolute right-4 top-4 rounded-full bg-white px-4 py-2 text-xl text-stone-900"
           aria-label="Zamknij zdjęcie"
@@ -29,11 +38,43 @@ import { Component, HostListener, input, output } from '@angular/core';
     }
   `,
 })
-export class ImageLightbox {
+export class ImageLightbox implements OnDestroy {
   readonly src = input<string | null>(null);
   readonly alt = input('');
   readonly closed = output<void>();
-  @HostListener('document:keydown.escape') onEscape(): void {
-    if (this.src()) this.closed.emit();
+  private previousFocus: HTMLElement | null = null;
+  private closeElement: HTMLElement | null = null;
+
+  @ViewChild('closeButton')
+  set closeButton(button: ElementRef<HTMLElement> | undefined) {
+    this.closeElement = button?.nativeElement ?? null;
+    if (this.closeElement) {
+      this.previousFocus =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      this.closeElement.focus();
+    } else {
+      this.restoreFocus();
+    }
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (!this.src()) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.closed.emit();
+    } else if (event.key === 'Tab' && this.closeElement) {
+      event.preventDefault();
+      this.closeElement.focus();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.restoreFocus();
+  }
+
+  private restoreFocus(): void {
+    if (this.previousFocus?.isConnected) this.previousFocus.focus();
+    this.previousFocus = null;
   }
 }

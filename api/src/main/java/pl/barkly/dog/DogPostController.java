@@ -21,7 +21,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import pl.barkly.dog.api.DogPostCommentRequest;
 import pl.barkly.dog.api.DogPostCommentResponse;
+import pl.barkly.dog.api.DogPostFeedPage;
 import pl.barkly.dog.api.DogPostResponse;
+import pl.barkly.dog.api.PostReactionPerson;
 import pl.barkly.dog.api.PostReactionRequest;
 
 import java.util.List;
@@ -35,8 +37,17 @@ class DogPostController {
     }
 
     @GetMapping("/api/dog-posts")
-    List<DogPostResponse> feed() {
-        return posts.feed();
+    List<DogPostResponse> feed(
+            @RequestParam(value = "dogId", required = false) Long dogId,
+            @RequestParam(value = "mine", defaultValue = "false") boolean mine) {
+        return posts.feed(dogId, mine);
+    }
+
+    @GetMapping("/api/dog-posts/feed")
+    DogPostFeedPage paginatedFeed(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return posts.feedPage(page, size);
     }
 
     @PostMapping(path = "/api/dog-posts", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -69,6 +80,11 @@ class DogPostController {
     @GetMapping("/api/dog-posts/{id}/comments")
     List<DogPostCommentResponse> comments(@PathVariable Long id) {
         return posts.comments(id);
+    }
+
+    @GetMapping("/api/dog-posts/{id}/reactions")
+    List<PostReactionPerson> reactionPeople(@PathVariable Long id) {
+        return posts.reactionPeople(id);
     }
 
     @PostMapping("/api/dog-posts/{id}/comments")

@@ -14,7 +14,8 @@ public record HomeSummary(
             Long trainingId,
             String trainingTitle,
             String dogName,
-            LocalDateTime startAt) {}
+            LocalDateTime startAt,
+            String status) {}
 
     public record SchoolTraining(
             Long trainingId,
@@ -28,6 +29,7 @@ public record HomeSummary(
     public record RecentRegistration(
             Long trainingId,
             String trainingTitle,
+            Long schoolId,
             String schoolName,
             String ownerName,
             String dogName,

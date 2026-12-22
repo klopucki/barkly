@@ -1,4 +1,14 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Modal } from '../../../shared/components/modal/modal';
@@ -12,10 +22,12 @@ import { Modal } from '../../../shared/components/modal/modal';
         label()
       }}</label>
       <textarea
+        #messageInput
         [id]="'message-' + audience() + '-' + id()"
         class="w-full rounded-lg border p-3"
         name="message"
         [(ngModel)]="message"
+        [readOnly]="sending()"
         maxlength="1000"
         rows="3"
         required
@@ -28,7 +40,11 @@ import { Modal } from '../../../shared/components/modal/modal';
       }
     </form>
     @if (confirming()) {
-      <app-modal title="Wysłać powiadomienie?" (closed)="confirming.set(false)">
+      <app-modal
+        title="Wysłać powiadomienie?"
+        [closeDisabled]="sending()"
+        (closed)="closeConfirmation()"
+      >
         <p class="text-stone-700">
           {{
             audience() === 'schools'
@@ -37,15 +53,25 @@ import { Modal } from '../../../shared/components/modal/modal';
           }}
           Wysłanej wiadomości nie można cofnąć.
         </p>
-        <p class="mt-4 whitespace-pre-wrap rounded-lg bg-stone-50 p-3">{{ message.trim() }}</p>
-        <div class="mt-5 flex gap-3">
-          <button type="button" class="barkly-button" [disabled]="sending()" (click)="send()">
+        <p class="mt-4 whitespace-pre-wrap wrap-anywhere rounded-lg bg-stone-50 p-3">
+          {{ message.trim() }}
+        </p>
+        @if (error()) {
+          <p role="alert" class="mt-3 text-red-700">{{ error() }}</p>
+        }
+        <div class="mt-5 flex flex-wrap gap-3">
+          <button
+            type="button"
+            class="barkly-button aria-disabled:opacity-50"
+            [attr.aria-disabled]="sending()"
+            (click)="send()"
+          >
             {{ sending() ? 'Wysyłanie…' : 'Tak, wyślij' }}</button
           ><button
             type="button"
             class="rounded-full border px-4 py-2"
             [disabled]="sending()"
-            (click)="confirming.set(false)"
+            (click)="closeConfirmation()"
           >
             Anuluj
           </button>
@@ -63,31 +89,43 @@ export class MessageForm {
   sending = signal(false);
   confirming = signal(false);
   status = signal('');
+  readonly error = signal('');
   private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly messageInput = viewChild<ElementRef<HTMLTextAreaElement>>('messageInput');
 
   openConfirmation(): void {
     if (!this.message.trim() || this.message.trim().length > 1000 || this.sending()) return;
+    this.error.set('');
     this.confirming.set(true);
+  }
+
+  closeConfirmation(): void {
+    if (!this.sending()) this.confirming.set(false);
   }
 
   send(): void {
     const message = this.message.trim();
-    if (!message || message.length > 1000 || this.sending()) return;
+    if (!this.confirming() || !message || message.length > 1000 || this.sending()) return;
     this.sending.set(true);
     this.status.set('');
-    this.http.post<void>(`/api/${this.audience()}/${this.id()}/messages`, { message }).subscribe({
-      next: () => {
-        this.message = '';
-        this.confirming.set(false);
-        this.sending.set(false);
-        this.status.set('Powiadomienie zostało wysłane.');
-        this.sent.emit();
-      },
-      error: () => {
-        this.sending.set(false);
-        this.confirming.set(false);
-        this.status.set('Nie udało się wysłać powiadomienia. Spróbuj ponownie.');
-      },
-    });
+    this.error.set('');
+    this.http
+      .post<void>(`/api/${this.audience()}/${this.id()}/messages`, { message })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.message = '';
+          this.confirming.set(false);
+          this.sending.set(false);
+          this.status.set('Powiadomienie zostało wysłane.');
+          this.messageInput()?.nativeElement.focus();
+          this.sent.emit();
+        },
+        error: () => {
+          this.sending.set(false);
+          this.error.set('Nie udało się wysłać powiadomienia. Spróbuj ponownie.');
+        },
+      });
   }
 }

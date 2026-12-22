@@ -3,10 +3,14 @@
 }
 .training-entry {
   display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr) 9rem;
-  gap: 2rem;
-  padding-block: 2rem;
-  border-bottom: 1px solid #d6d3d1;
+  grid-template-columns: 7rem minmax(0, 1fr) 17rem;
+  gap: 1.5rem;
+  padding: 1.4rem;
+  margin-bottom: 0.9rem;
+  border: 1px solid #e5e0dc;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 4px 18px rgb(26 47 89 / 4%);
 }
 .training-date {
   display: flex;
@@ -15,11 +19,11 @@
   font-variant-numeric: tabular-nums;
 }
 .training-day {
-  color: #44403c;
+  color: #58667c;
   font-size: 0.875rem;
 }
 .training-hour {
-  color: #292524;
+  color: #101d3c;
   font-size: 1.75rem;
   line-height: 1.2;
   letter-spacing: -0.04em;
@@ -37,7 +41,7 @@
   gap: 0.375rem;
   padding: 0.2rem 0.5rem;
   border-radius: 3px;
-  background: #e7e5e4;
+  background: #e5e0dc;
   color: #44403c;
   font-size: 0.75rem;
   font-weight: 600;
@@ -47,11 +51,11 @@
   overflow-wrap: anywhere;
 }
 .training-type {
-  color: #57534e;
+  color: #58667c;
   font-size: 0.8125rem;
 }
 .training-content h2 {
-  color: #1c1917;
+  color: #101d3c;
   font-size: clamp(1.25rem, 2.5vw, 1.625rem);
   font-weight: 500;
   letter-spacing: -0.025em;
@@ -64,7 +68,15 @@
 }
 .training-trainer {
   margin-top: 0.75rem;
-  color: #57534e;
+  color: #58667c;
+  font-size: 0.875rem;
+}
+.training-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+  color: #58667c;
   font-size: 0.875rem;
 }
 .training-tags {
@@ -72,7 +84,7 @@
   flex-wrap: wrap;
   margin-top: 0.75rem;
   gap: 0.375rem 0.75rem;
-  color: #57534e;
+  color: #5b6b82;
   font-size: 0.8125rem;
 }
 .training-tags li + li {
@@ -98,13 +110,13 @@
   gap: 0.5rem;
 }
 .training-actions button {
-  color: #57534e;
+  color: #5b6b82;
 }
 .training-actions .training-delete {
   color: #9f3838;
 }
 .training-link {
-  color: #175c48;
+  color: #655a9b;
   font-weight: 500;
 }
 .training-actions :is(a, button):hover {
@@ -112,69 +124,95 @@
   text-underline-offset: 0.25em;
 }
 .training-summary {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.875rem;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.35rem 0.75rem;
+}
+.training-summary.has-image {
+  grid-template-columns: minmax(0, 1fr) 7.5rem;
+  grid-template-rows: auto auto auto;
+}
+.training-price {
+  color: #51477f;
+  font-size: 1rem;
+  font-weight: 700;
 }
 .training-availability {
-  color: #175c48;
+  color: #655a9b;
   font-size: 0.8125rem;
   font-weight: 500;
-  text-align: right;
+  text-align: left;
 }
 .training-capacity-low {
-  color: #92400e;
+  color: #9a7436;
+}
+.training-capacity-full {
+  color: #a64e49;
+  font-weight: 700;
 }
 .training-image {
+  grid-column: 2;
+  grid-row: 1 / span 3;
   width: 7.5rem;
   height: 5rem;
   object-fit: cover;
+  border-radius: 0.75rem;
 }
 .training-favorite {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  color: #57534e;
+  color: #5b6b82;
   font-size: 0.75rem;
 }
 .training-favorite:hover,
 .training-favorite.is-saved {
-  color: #175c48;
+  color: #655a9b;
 }
 .training-entry-past {
-  background: #eeede8;
+  background: #f2f5fa;
 }
 .training-entry-past
   :is(.training-hour, .training-content h2, .training-link, .training-availability) {
-  color: #57534e;
+  color: #5b6b82;
 }
 .training-entry-past .training-image {
   filter: grayscale(1);
   opacity: 0.7;
 }
 .training-entry :is(a, button):focus-visible {
-  outline: 2px solid #175c48;
+  outline: 2px solid #655a9b;
   outline-offset: 4px;
   border-radius: 2px;
 }
-@media (max-width: 700px) {
+@media (max-width: 850px) {
   .training-entry {
     grid-template-columns: 6.5rem minmax(0, 1fr);
     gap: 1rem;
     padding-block: 1.5rem;
   }
   .training-summary {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) 7.5rem;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+  }
+  .training-image {
     grid-column: 2;
+    grid-row: 1 / span 2;
+    width: 7.5rem;
+    height: 5rem;
+  }
+  .training-summary:not(.has-image) {
+    display: flex;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 0.5rem 1rem;
-  }
-  .training-image {
-    display: none;
   }
   .training-availability {
     text-align: left;

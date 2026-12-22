@@ -50,13 +50,17 @@ class BookingQueryService {
     List<MyTrainingBookingResponse> findMine() {
         var user = userService.currentUser();
         var dogs = dogRepository.findAccessibleByUserId(user.getId());
-        if (dogs.isEmpty()) {
-            return List.of();
+        var bookingsById = new java.util.LinkedHashMap<Long, BookingEntity>();
+        bookingRepository
+                .findAllByUserIdAndDeletedAtIsNull(user.getId())
+                .forEach(booking -> bookingsById.put(booking.getId(), booking));
+        if (!dogs.isEmpty()) {
+            bookingRepository
+                    .findAllByDogIdInAndDeletedAtIsNull(
+                            dogs.stream().map(dog -> dog.getId()).toList())
+                    .forEach(booking -> bookingsById.put(booking.getId(), booking));
         }
-
-        var bookings =
-                bookingRepository.findAllByDogIdInAndDeletedAtIsNull(
-                        dogs.stream().map(dog -> dog.getId()).toList());
+        var bookings = new java.util.ArrayList<>(bookingsById.values());
         if (bookings.isEmpty()) {
             return List.of();
         }
@@ -74,6 +78,7 @@ class BookingQueryService {
                                         TrainingEntity::getId, Function.identity()));
 
         return bookings.stream()
+                .filter(booking -> !"DECLINED".equals(booking.getStatus()))
                 .map(booking -> toCalendarEntry(booking, trainings))
                 .filter(java.util.Objects::nonNull)
                 .sorted(java.util.Comparator.comparing(MyTrainingBookingResponse::startAt))
@@ -94,6 +99,7 @@ class BookingQueryService {
                 training.getTitle(),
                 training.getTrainerName(),
                 training.getTrainingTypeName(),
-                training.getStartAt());
+                training.getStartAt(),
+                booking.getStatus());
     }
 }

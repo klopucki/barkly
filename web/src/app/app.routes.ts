@@ -3,9 +3,14 @@ import { adminGuard, authGuard } from './features/auth/auth.guard';
 
 export const routes: Routes = [
   {
+    path: 'me/subscriptions',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/subscriptions/subscriptions').then((m) => m.Subscriptions),
+  },
+  {
     path: 'me/access',
-    redirectTo: 'me',
-    pathMatch: 'full',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/shared-access/shared-access').then((m) => m.SharedAccess),
   },
   {
     path: 'admin/users',
@@ -47,12 +52,23 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/me/me').then((m) => m.Me),
   },
   {
+    path: 'saved',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/me/me').then((m) => m.Me),
+  },
+  {
+    path: 'school-dashboard',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/school-dashboard/school-dashboard').then((m) => m.SchoolDashboard),
+  },
+  {
     path: 'my-school',
     loadComponent: () => import('./pages/my-school/my-school').then((m) => m.MySchool),
   },
   {
     path: 'community',
-    loadComponent: () => import('./pages/community/community').then((m) => m.Community),
+    loadComponent: () => import('./pages/home/home').then((m) => m.Home),
   },
   { path: 'dogs', loadComponent: () => import('./pages/dogs/dogs').then((m) => m.Dogs) },
   {
@@ -85,5 +101,8 @@ export const routes: Routes = [
       import('./pages/article-details/article-details').then((m) => m.ArticleDetails),
   },
 
-  { path: '**', redirectTo: '' },
+  {
+    path: '**',
+    loadComponent: () => import('./pages/not-found/not-found').then((m) => m.NotFound),
+  },
 ];

@@ -1,178 +1,146 @@
-<header class="sticky top-0 z-40 border-b border-stone-200/80 bg-[#f7f7f3]/90 backdrop-blur">
+<a [href]="routerUrl().split('#')[0] + '#main-content'" class="skip-to-content"
+  >Przejdź do treści</a
+>
+<header class="sticky top-0 z-40 border-b border-[#e5e0dc] bg-white/95 backdrop-blur">
   <div
-    class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-4"
+    class="mx-auto flex max-w-[2200px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-3"
   >
-    <a routerLink="/" class="barkly-link text-2xl font-bold tracking-tight text-stone-950"
-      >Barkly<span class="text-emerald-700">.</span></a
+    <a
+      routerLink="/"
+      class="barkly-link flex items-center gap-2 text-2xl font-bold tracking-tight text-[#101d3c]"
+      ><app-icon name="paw" class="text-[#655a9b]" /><span
+        >Barkly<span class="text-[#655a9b]">.</span></span
+      ></a
     >
 
     <nav
-      class="relative flex w-full flex-wrap items-center justify-start gap-1 text-sm font-medium text-stone-600 sm:w-auto sm:flex-nowrap sm:justify-end sm:gap-3"
+      class="app-primary-nav relative flex w-auto flex-wrap items-center justify-end gap-1 text-sm font-medium text-slate-600 sm:flex-1 sm:flex-nowrap sm:justify-start sm:gap-3"
     >
       <a
-        routerLink="/"
-        routerLinkActive="text-stone-950"
-        class="flex min-h-11 items-center rounded-lg px-2 py-2 hover:bg-stone-200"
-        [routerLinkActiveOptions]="{ exact: true }"
+        [routerLink]="auth.currentUser() ? '/' : '/community'"
+        class="mobile-header-link flex min-h-11 items-center rounded-xl px-4 font-semibold hover:bg-[#f0edf7]"
+        [style.background-color]="communityActive() ? '#e4e0f0' : null"
+        [style.color]="communityActive() ? '#51477f' : null"
+        [attr.aria-current]="communityActive() ? 'page' : null"
         (click)="closeMenus()"
-        >Start</a
+        ><app-icon name="people" class="mr-2" /> Społeczność</a
       >
       <a
-        routerLink="/community"
-        routerLinkActive="text-stone-950"
-        class="flex min-h-11 items-center rounded-lg px-2 py-2 hover:bg-stone-200"
+        routerLink="/trainings"
+        class="mobile-header-link flex min-h-11 items-center rounded-xl px-4 font-semibold hover:bg-[#f0edf7]"
+        [style.background-color]="learningActive() ? '#e4e0f0' : null"
+        [style.color]="learningActive() ? '#51477f' : null"
+        [attr.aria-current]="learningActive() ? 'page' : null"
         (click)="closeMenus()"
-        >Społeczność</a
+        ><app-icon name="activity" class="mr-2" /> Zajęcia i szkoły</a
       >
-      <div class="relative" (click)="$event.stopPropagation()">
-        <button
-          type="button"
-          class="flex min-h-11 items-center gap-1 rounded-lg px-2 py-2 hover:bg-stone-200 hover:text-stone-950"
-          [attr.aria-expanded]="isDiscoverOpen()"
-          (click)="
-            isDiscoverOpen.set(!isDiscoverOpen()); isAddOpen.set(false); isProfileOpen.set(false)
-          "
+      <a
+        routerLink="/news"
+        class="mobile-header-link flex min-h-11 items-center rounded-xl px-3 font-semibold hover:bg-[#f0edf7] lg:hidden"
+        routerLinkActive="bg-[#e4e0f0] text-[#51477f]"
+        ariaCurrentWhenActive="page"
+        (click)="closeMenus()"
+        >Artykuły</a
+      >
+      @if (canManageSchools()) {
+        <a
+          routerLink="/school-dashboard"
+          class="mobile-header-link flex min-h-11 items-center rounded-xl px-4 font-semibold hover:bg-[#f0edf7]"
+          routerLinkActive="bg-[#e4e0f0] text-[#51477f]"
+          (click)="closeMenus()"
+          ><app-icon name="school" class="mr-2" /> Moje szkoły</a
         >
-          Odkrywaj <span class="text-xs">⌄</span>
-        </button>
-        @if (isDiscoverOpen()) {
-          <div
-            class="absolute left-0 top-full z-50 w-44 sm:left-auto sm:right-0 rounded-xl border border-stone-200 bg-white p-1.5 shadow-xl"
-          >
-            <a
-              routerLink="/schools"
-              class="block rounded-lg px-3 py-2 hover:bg-stone-100"
-              (click)="closeMenus()"
-              >Szkoły</a
-            ><a
-              routerLink="/trainings"
-              class="block rounded-lg px-3 py-2 hover:bg-stone-100"
-              (click)="closeMenus()"
-              >Treningi</a
-            ><a
-              routerLink="/news"
-              class="block rounded-lg px-3 py-2 hover:bg-stone-100"
-              (click)="closeMenus()"
-              >Artykuły</a
-            >
-          </div>
-        }
-      </div>
+      }
       @if (auth.currentUser()?.role === 'SUPER_ADMIN') {
         <a
           routerLink="/admin/users"
-          routerLinkActive="text-stone-950"
-          class="flex min-h-11 items-center rounded-lg px-2 py-2 hover:bg-stone-200"
+          class="mobile-header-link flex min-h-11 items-center rounded-lg px-2 py-2 hover:bg-slate-200"
+          routerLinkActive="text-[#101d3c]"
           (click)="closeMenus()"
           >Administracja</a
         >
       }
       @if (auth.currentUser()) {
-        <app-notification-bell (click)="closeMenus()" />
+        <app-notification-bell
+          class="mobile-hide-primary-actions sm:ml-auto"
+          (click)="closeMenus()"
+        />
         <div class="sm:relative" (click)="$event.stopPropagation()">
           <button
+            #profileMenuButton
             type="button"
-            class="barkly-button !px-3 !py-2"
-            [attr.aria-expanded]="isAddOpen()"
-            (click)="toggleAddMenu()"
-          >
-            + Dodaj
-          </button>
-          @if (isAddOpen()) {
-            <div
-              class="absolute right-0 top-full z-50 w-52 sm:top-11 rounded-xl border border-stone-200 bg-white p-1.5 text-stone-700 shadow-xl"
-            >
-              <a
-                routerLink="/my-dogs"
-                class="block rounded-lg px-3 py-2 hover:bg-stone-100"
-                (click)="closeMenus()"
-                >Dodaj profil psa</a
-              >
-              @if (canManageSchools()) {
-                <a
-                  routerLink="/my-school"
-                  class="block rounded-lg px-3 py-2 hover:bg-stone-100"
-                  (click)="closeMenus()"
-                  >Dodaj szkołę</a
-                ><a
-                  routerLink="/trainings"
-                  class="block rounded-lg px-3 py-2 hover:bg-stone-100"
-                  (click)="closeMenus()"
-                  >Zarządzaj treningami</a
-                >
-              }
-              @if (articleSchools().length) {
-                <button
-                  type="button"
-                  class="block w-full rounded-lg px-3 py-2 text-left hover:bg-stone-100"
-                  (click)="writeArticle()"
-                >
-                  Napisz artykuł
-                </button>
-              } @else if (schoolsLoading()) {
-                <p class="px-3 py-2 text-xs text-stone-500">Ładowanie szkół…</p>
-              } @else if (schoolsError()) {
-                <p role="alert" class="px-3 py-2 text-xs text-red-700">
-                  Nie udało się pobrać szkół. Otwórz menu ponownie.
-                </p>
-              }
-            </div>
-          }
-        </div>
-        <div class="sm:relative" (click)="$event.stopPropagation()">
-          <button
-            type="button"
-            class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-800 text-sm font-bold text-white"
-            [attr.aria-label]="'Menu użytkownika: ' + auth.currentUser()?.displayName"
+            class="profile-menu-trigger"
+            [attr.aria-label]="'Otwórz menu profilu: ' + auth.currentUser()?.displayName"
             [attr.aria-expanded]="isProfileOpen()"
-            (click)="
-              isProfileOpen.set(!isProfileOpen()); isDiscoverOpen.set(false); isAddOpen.set(false)
-            "
+            aria-controls="profile-menu"
+            (click)="toggleProfileMenu()"
           >
-            {{ initials() }}
+            @if (auth.currentUser()?.profileImageKey; as imageKey) {
+              <img [src]="profileImageUrl(imageKey)" alt="" />
+            } @else {
+              <span>{{ initials() }}</span>
+            }
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg>
           </button>
           @if (isProfileOpen()) {
-            <div
-              class="absolute right-0 top-full z-50 w-56 max-w-full sm:max-w-none sm:top-11 rounded-xl border border-stone-200 bg-white p-1.5 shadow-xl"
-            >
-              <div class="border-b border-stone-100 px-3 py-2">
-                <p class="font-semibold text-stone-950">{{ auth.currentUser()?.displayName }}</p>
-                <p class="truncate text-xs text-stone-500">{{ auth.currentUser()?.email }}</p>
+            <div id="profile-menu" class="profile-menu-panel">
+              <div class="profile-menu-identity">
+                <span class="profile-menu-avatar" aria-hidden="true">
+                  @if (auth.currentUser()?.profileImageKey; as imageKey) {
+                    <img [src]="profileImageUrl(imageKey)" alt="" />
+                  } @else {
+                    {{ initials() }}
+                  }
+                </span>
+                <span class="min-w-0">
+                  <strong>{{ auth.currentUser()?.displayName }}</strong>
+                  <small>{{ auth.currentUser()?.email }}</small>
+                </span>
               </div>
-              <a
-                routerLink="/me"
-                class="mt-1 block rounded-lg px-3 py-2 hover:bg-stone-100"
-                (click)="closeMenus()"
-                >Moje miejsce</a
-              ><a
-                routerLink="/me/calendar"
-                class="block rounded-lg px-3 py-2 hover:bg-stone-100"
-                (click)="closeMenus()"
-                >Kalendarz treningów</a
-              ><a
-                routerLink="/my-dogs"
-                class="block rounded-lg px-3 py-2 hover:bg-stone-100"
-                (click)="closeMenus()"
-                >Moje psy</a
+              <a routerLink="/me" (click)="closeMenus()">Mój profil</a>
+              <a routerLink="/my-dogs" (click)="closeMenus()">Moje psy</a>
+              <a routerLink="/saved" (click)="closeMenus()">Zapisane i ulubione</a>
+              <a routerLink="/me/subscriptions" (click)="closeMenus()">Subskrypcje</a>
+              <a routerLink="/me/notifications" (click)="closeMenus()">Powiadomienia</a>
+              <a routerLink="/me/access" (click)="closeMenus()">Wspólny dostęp</a>
+              <p class="profile-menu-label">Dodaj</p>
+              <a routerLink="/my-dogs" [queryParams]="{ new: '1' }" (click)="closeMenus()"
+                >Profil psa</a
               >
-              <a
-                routerLink="/my-school"
-                class="block rounded-lg px-3 py-2 hover:bg-stone-100"
-                (click)="closeMenus()"
-                >Moje szkoły</a
+              <a routerLink="/community" fragment="nowa-historia" (click)="closeMenus()"
+                >Nową publikację</a
               >
-              <button
-                type="button"
-                class="mt-1 w-full rounded-lg px-3 py-2 text-left text-red-700 hover:bg-red-50"
-                (click)="logout()"
-              >
-                Wyloguj
-              </button>
+              @if (articleSchools().length) {
+                <button type="button" (click)="writeArticle()">Artykuł szkoły</button>
+              } @else if (schoolsLoading()) {
+                <p class="profile-menu-status">Ładowanie szkół…</p>
+              } @else if (schoolsError()) {
+                <button type="button" (click)="loadArticleSchools()">
+                  Spróbuj ponownie pobrać szkoły
+                </button>
+              }
+              @if (canManageSchools()) {
+                <a routerLink="/school-dashboard" (click)="closeMenus()">Moja szkoła</a>
+                <a routerLink="/trainings" [queryParams]="{ new: '1' }" (click)="closeMenus()"
+                  >Zajęcia</a
+                >
+                @if (canCreateSchools()) {
+                  <a routerLink="/my-school" [queryParams]="{ new: '1' }" (click)="closeMenus()"
+                    >Nową szkołę</a
+                  >
+                }
+              }
+              <button type="button" class="profile-menu-logout" (click)="logout()">Wyloguj</button>
             </div>
           }
         </div>
       } @else {
-        <a routerLink="/account" class="barkly-button !px-3 !py-2" routerLinkActive="bg-emerald-800"
+        <a
+          routerLink="/account"
+          [queryParams]="loginQueryParams()"
+          [fragment]="routerUrl().split(/[?#]/, 1)[0] === '/account' ? 'login-title' : undefined"
+          class="barkly-button !px-3 !py-2 sm:ml-auto"
+          routerLinkActive="bg-[#655a9b]"
           >Zaloguj</a
         >
       }
@@ -182,13 +150,13 @@
 
 @if (choosingArticleSchool()) {
   <app-modal title="Wybierz szkołę" (closed)="choosingArticleSchool.set(false)">
-    <p class="mb-4 text-sm text-stone-600">
+    <p class="mb-4 text-sm text-slate-600">
       Wybierz, jako która szkoła chcesz opublikować artykuł.
     </p>
     @for (school of articleSchools(); track school.id) {
       <button
         type="button"
-        class="mb-2 block w-full rounded-lg border px-4 py-3 text-left hover:bg-stone-100"
+        class="mb-2 block w-full rounded-lg border px-4 py-3 text-left hover:bg-slate-100"
         (click)="openArticleFor(school)"
       >
         {{ school.name }}
@@ -197,12 +165,159 @@
   </app-modal>
 }
 
-<main class="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-12">
-  <router-outlet />
+@if (favorites.error()) {
+  <div
+    role="alert"
+    class="mx-auto mt-4 flex max-w-[1600px] items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+  >
+    {{ favorites.error() }}
+    @if (!favorites.loaded()) {
+      <button type="button" class="font-semibold underline" (click)="favorites.retry()">
+        Spróbuj ponownie
+      </button>
+    }
+    <button type="button" (click)="favorites.error.set('')" aria-label="Zamknij komunikat">
+      ✕
+    </button>
+  </div>
+}
+<main
+  #mainContent
+  id="main-content"
+  tabindex="-1"
+  class="mx-auto max-w-[2200px] px-4 py-7 sm:px-6 sm:py-8"
+>
+  <div class="app-layout" [class.app-layout-guest]="!auth.currentUser()">
+    @if (auth.currentUser()) {
+      <aside class="app-shortcuts" aria-label="Na skróty">
+        <a
+          routerLink="/saved"
+          [class.is-active]="favoritesActive()"
+          [attr.aria-current]="favoritesActive() ? 'page' : null"
+          ><app-icon name="heart" /> Ulubione</a
+        >
+        <a
+          routerLink="/me"
+          [class.is-active]="profileActive()"
+          [attr.aria-current]="profileActive() ? 'page' : null"
+          ><app-icon name="user" /> Mój profil</a
+        >
+        <a routerLink="/my-dogs" routerLinkActive="is-active" ariaCurrentWhenActive="page"
+          ><app-icon name="paw" /> Moje psy</a
+        >
+        <a routerLink="/me/calendar" routerLinkActive="is-active" ariaCurrentWhenActive="page"
+          ><app-icon name="calendar" /> Kalendarz</a
+        >
+        <a routerLink="/news" routerLinkActive="is-active" ariaCurrentWhenActive="page"
+          ><app-icon name="article" /> Artykuły</a
+        >
+        @if (communityActive()) {
+          <section class="shortcut-discover">
+            <h2>Odkrywaj aktywności i szkoły</h2>
+            <a routerLink="/trainings"><app-icon name="activity" /> Zajęcia dla psów</a>
+            <a routerLink="/schools"><app-icon name="school" /> Szkoły i trenerzy</a>
+            <a routerLink="/me/subscriptions"><app-icon name="bell" /> Subskrypcje</a>
+          </section>
+        }
+      </aside>
+    }
+    <div class="app-content"><router-outlet /></div>
+  </div>
 </main>
 
+<nav class="mobile-bottom-nav" aria-label="Nawigacja mobilna" (click)="$event.stopPropagation()">
+  @for (item of mobileNavItems(); track item.label) {
+    @if (item.href) {
+      <a
+        [routerLink]="item.href"
+        [queryParams]="item.href === '/account' ? loginQueryParams() : null"
+        [class.is-active]="mobileNavActive(item)"
+        [attr.aria-current]="mobileNavActive(item) ? 'page' : null"
+        ><app-icon [name]="item.icon" /><span>{{ item.label }}</span></a
+      >
+    } @else {
+      <button
+        #mobileMoreButton
+        type="button"
+        [class.is-active]="mobileNavActive(item)"
+        [attr.aria-expanded]="isMobileMoreOpen()"
+        aria-controls="mobile-more-menu"
+        (click)="toggleMobileMore()"
+      >
+        <span class="mobile-more-icon" aria-hidden="true">☰</span><span>{{ item.label }}</span>
+      </button>
+    }
+  }
+  @if (isMobileMoreOpen()) {
+    <div id="mobile-more-menu" class="mobile-more-menu" role="group" aria-label="Więcej stron">
+      <p class="profile-menu-label">Twoje konto</p>
+      <a routerLink="/me" (click)="closeMenus()"><app-icon name="user" />Mój profil</a>
+      <a routerLink="/me/notifications" (click)="closeMenus()"
+        ><app-icon name="bell" />Powiadomienia</a
+      >
+      <a routerLink="/me/calendar" (click)="closeMenus()"
+        ><app-icon name="calendar" />Kalendarz treningów</a
+      >
+      <a routerLink="/me/access" (click)="closeMenus()"><app-icon name="people" />Wspólny dostęp</a>
+      <a routerLink="/me/subscriptions" (click)="closeMenus()"
+        ><app-icon name="school" />Subskrypcje</a
+      >
+      <p class="profile-menu-label">Dodaj</p>
+      <a routerLink="/my-dogs" [queryParams]="{ new: '1' }" (click)="closeMenus()"
+        ><app-icon name="plus" />Dodaj profil psa</a
+      >
+      <a routerLink="/community" fragment="nowa-historia" (click)="closeMenus()"
+        ><app-icon name="people" />Napisz publikację</a
+      >
+      @if (canManageSchools()) {
+        <a routerLink="/trainings" [queryParams]="{ new: '1' }" (click)="closeMenus()"
+          ><app-icon name="activity" />Dodaj trening</a
+        >
+        @if (canCreateSchools()) {
+          <a routerLink="/my-school" [queryParams]="{ new: '1' }" (click)="closeMenus()"
+            ><app-icon name="school" />Dodaj szkołę</a
+          >
+        }
+        <a routerLink="/trainings" (click)="closeMenus()"
+          ><app-icon name="activity" />Zarządzaj treningami</a
+        >
+      }
+      @if (auth.currentUser()?.role === 'SUPER_ADMIN') {
+        <a routerLink="/admin/users" (click)="closeMenus()"
+          ><app-icon name="user" />Administracja</a
+        >
+      }
+      @if (articleSchools().length) {
+        <button type="button" class="mobile-more-action" (click)="writeArticle()">
+          <app-icon name="article" />Napisz artykuł
+        </button>
+      } @else if (schoolsLoading()) {
+        <p class="mobile-more-status" role="status">Ładowanie szkół…</p>
+      } @else if (schoolsError()) {
+        <button type="button" class="mobile-more-action" (click)="loadArticleSchools()">
+          <app-icon name="article" />Spróbuj ponownie pobrać szkoły
+        </button>
+      }
+      <p class="profile-menu-label">Przeglądaj</p>
+      <a routerLink="/saved" (click)="closeMenus()"><app-icon name="heart" />Zapisane</a>
+      <a routerLink="/my-dogs" (click)="closeMenus()"><app-icon name="paw" />Moje psy</a>
+      <a routerLink="/dogs" (click)="closeMenus()"><app-icon name="people" />Poznaj psy</a>
+      <a routerLink="/schools" (click)="closeMenus()"><app-icon name="school" />Szkoły</a>
+      <a routerLink="/news" (click)="closeMenus()"><app-icon name="article" />Artykuły</a>
+      @if (canManageSchools()) {
+        <a routerLink="/school-dashboard" (click)="closeMenus()"
+          ><app-icon name="school" />Moja szkoła</a
+        >
+      }
+      <button type="button" class="mobile-more-action mobile-more-logout" (click)="logout()">
+        <app-icon name="user" />Wyloguj
+      </button>
+    </div>
+  }
+</nav>
+
 <footer
-  class="mt-10 border-t border-stone-200 px-4 py-8 text-center text-sm text-stone-500 sm:px-6"
+  class="mt-10 border-t border-slate-200 px-4 py-8 text-center text-sm text-slate-500 sm:px-6"
 >
-  Barkly &copy; 2026 · bliżej dobrego życia z psem
+  Barkly &copy; {{ currentYear }} · bliżej dobrego życia z psem
 </footer>

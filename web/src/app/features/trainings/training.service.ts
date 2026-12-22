@@ -24,9 +24,26 @@ export class TrainingService {
     page = 0,
     size = 20,
     favoritesOnly = false,
+    favoriteSchoolsOnly = false,
+    subscribedSchoolsOnly = false,
+    upcomingOnly = false,
   ): Observable<PageResult<Training>> {
     return this.http.get<PageResult<Training>>('/api/query/trainings', {
-      params: { query, page, size, favoritesOnly },
+      params: {
+        query,
+        page,
+        size,
+        favoritesOnly,
+        favoriteSchoolsOnly,
+        subscribedSchoolsOnly,
+        upcomingOnly,
+      },
+    });
+  }
+
+  communityFeed$(page = 0, size = 6): Observable<PageResult<Training>> {
+    return this.http.get<PageResult<Training>>('/api/community/trainings', {
+      params: { page, size },
     });
   }
 
@@ -38,8 +55,15 @@ export class TrainingService {
     return this.http.post<Training>(this.apiUrl, training);
   }
 
-  updateTraining$(id: number, training: TrainingCreatePayload): Observable<Training> {
-    return this.http.put<Training>(`${this.apiUrl}/${id}`, training);
+  updateTraining$(
+    id: number,
+    training: TrainingCreatePayload,
+    allFuture = false,
+    wholeSeries = false,
+  ): Observable<Training> {
+    return this.http.put<Training>(`${this.apiUrl}/${id}`, training, {
+      params: { allFuture, ...(wholeSeries ? { wholeSeries } : {}) },
+    });
   }
 
   uploadTrainingImage$(trainingId: number, image: File): Observable<Training> {
@@ -54,6 +78,13 @@ export class TrainingService {
 
   getMyBookings$(): Observable<MyTrainingBooking[]> {
     return this.http.get<MyTrainingBooking[]>('/api/my/bookings');
+  }
+
+  getTrainingMessages$(trainingId: number, page = 0) {
+    return this.http.get<{ id: number; message: string; createdAt: string }[]>(
+      `${this.apiUrl}/${trainingId}/messages`,
+      { params: { page } },
+    );
   }
 
   createBooking$(
@@ -75,11 +106,31 @@ export class TrainingService {
     return this.http.put<Training>(`${this.apiUrl}/${trainingId}/paw`, {});
   }
 
-  deleteTraining(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  deleteTraining(
+    id: number,
+    allFuture = false,
+    message = '',
+    wholeSeries = false,
+  ): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`, {
+      params: { allFuture, ...(wholeSeries ? { wholeSeries } : {}) },
+      ...(message.trim() ? { body: { message: message.trim() } } : {}),
+    });
   }
 
   deleteBooking$(id: number) {
-    return this.http.delete<void>(`${this.bookingApiUrl}/${id}`);
+    return this.http
+      .delete<void>(`${this.bookingApiUrl}/${id}`)
+      .pipe(tap(() => this.notifications.refresh()));
+  }
+
+  deleteBookingAsManager$(id: number) {
+    return this.http
+      .delete<void>(`${this.bookingApiUrl}/${id}/manager`)
+      .pipe(tap(() => this.notifications.refresh()));
+  }
+
+  decideBooking$(id: number, status: 'CONFIRMED' | 'DECLINED'): Observable<Booking> {
+    return this.http.put<Booking>(`${this.bookingApiUrl}/${id}/decision`, { status });
   }
 }

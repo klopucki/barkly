@@ -1,4 +1,19 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { SchoolService } from '../../features/schools/school.service';
 import { SchoolNews } from '../../features/schools/school.model';
@@ -6,15 +21,21 @@ import { FavoritesService } from '../../shared/favorites.service';
 import { AuthService } from '../../features/auth/auth.service';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { articlePlainText, ReadingMinutesPipe } from '../../shared/article-text';
+import { RetryNotice } from '../../shared/components/retry-notice/retry-notice';
 
 @Component({
   selector: 'app-news',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, ReadingMinutesPipe, RetryNotice],
   templateUrl: './news.html',
   styleUrl: './news.css',
 })
 export class News implements OnInit, OnDestroy {
   private readonly schools = inject(SchoolService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly moreButton = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
+  private readonly articleLinks = viewChildren<ElementRef<HTMLAnchorElement>>('articleLink');
   protected readonly auth = inject(AuthService);
   protected readonly favorites = inject(FavoritesService);
   readonly items = signal<SchoolNews[]>([]);
@@ -24,20 +45,28 @@ export class News implements OnInit, OnDestroy {
   readonly totalPages = signal(0);
   readonly loading = signal(false);
   readonly error = signal('');
+  readonly appendError = signal('');
   private searchTimer?: ReturnType<typeof setTimeout>;
   private request?: Subscription;
+  private lastUserId: number | null = this.auth.currentUser()?.id ?? null;
   readonly articleImages = signal<Record<number, string>>({});
+  readonly failedImages = signal<Set<number>>(new Set());
   readonly filteredItems = computed(() => {
-    const query = this.query().trim().toLowerCase();
-    return this.items().filter(
-      (item) =>
-        (!query ||
-          [item.title, item.schoolName, item.content].some((value) =>
-            value.toLowerCase().includes(query),
-          )) &&
-        (!this.favoritesOnly() || this.favorites.has('article', item.id)),
-    );
+    const items = this.items();
+    if (!this.favoritesOnly() || !this.favorites.loaded()) return items;
+    return items.filter((item) => this.favorites.has('article', item.id));
   });
+  constructor() {
+    effect(() => {
+      const userId = this.auth.currentUser()?.id ?? null;
+      if (userId === this.lastUserId) return;
+      this.lastUserId = userId;
+      this.favoritesOnly.set(false);
+      this.items.set([]);
+      this.articleImages.set({});
+      untracked(() => this.load(0));
+    });
+  }
   ngOnInit() {
     this.load(0);
   }
@@ -58,15 +87,18 @@ export class News implements OnInit, OnDestroy {
   search(query: string): void {
     this.query.set(query);
     clearTimeout(this.searchTimer);
+    this.request?.unsubscribe();
+    this.items.set([]);
+    this.articleImages.set({});
+    this.totalPages.set(0);
+    this.loading.set(true);
+    this.error.set('');
+    this.appendError.set('');
     this.searchTimer = setTimeout(() => this.load(0), 250);
   }
 
   excerpt(content: string): string {
-    const text = content
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const text = articlePlainText(content);
     return text.length > 190 ? `${text.slice(0, 187).trimEnd()}…` : text;
   }
 
@@ -81,14 +113,34 @@ export class News implements OnInit, OnDestroy {
     this.load(0);
   }
 
+  toggleArticleFavorite(id: number): void {
+    const refresh = this.favorites.has('article', id);
+    this.favorites.toggle('article', id, () => {
+      if (refresh && !this.destroyRef.destroyed && this.favoritesOnly()) this.load(0);
+    });
+  }
+
   retry(): void {
     this.load(0);
   }
 
+  imageFailed(id: number): void {
+    this.failedImages.update((ids) => new Set([...ids, id]));
+  }
+
   private load(page: number, append = false): void {
+    clearTimeout(this.searchTimer);
     this.loading.set(true);
     this.error.set('');
+    this.appendError.set('');
     this.request?.unsubscribe();
+    if (!append) {
+      this.page.set(0);
+      this.totalPages.set(0);
+      this.items.set([]);
+      this.articleImages.set({});
+      this.failedImages.set(new Set());
+    }
     this.request = this.schools
       .searchNews$(this.query(), page, 20, this.favoritesOnly())
       .subscribe({
@@ -99,14 +151,27 @@ export class News implements OnInit, OnDestroy {
             if (image) images[article.id] = image;
           }
           this.articleImages.set(images);
-          this.items.set(append ? [...this.items(), ...result.items] : result.items);
+          const previous = append ? this.items() : [];
+          const loadedIds = new Set(previous.map((item) => item.id));
+          this.items.set([...previous, ...result.items.filter((item) => !loadedIds.has(item.id))]);
+          const button = this.moreButton()?.nativeElement;
+          if (append && result.page + 1 >= result.totalPages && button?.matches(':focus')) {
+            afterNextRender(
+              () => {
+                const links = this.articleLinks();
+                (links[previous.length] ?? links.at(-1))?.nativeElement.focus();
+              },
+              { injector: this.injector },
+            );
+          }
           this.page.set(result.page);
           this.totalPages.set(result.totalPages);
           this.loading.set(false);
         },
         error: () => {
           this.loading.set(false);
-          this.error.set('Nie udało się pobrać artykułów.');
+          if (append) this.appendError.set('Nie udało się pobrać kolejnych artykułów.');
+          else this.error.set('Nie udało się pobrać artykułów.');
         },
       });
   }

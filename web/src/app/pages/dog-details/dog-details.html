@@ -1,20 +1,174 @@
 @if (dog(); as dog) {
-  <section class="max-w-3xl">
-    <a routerLink="/dogs" class="text-sm underline">← Wszystkie psy</a>
-    <h1 class="mt-4 text-3xl font-bold">{{ dog.name }}</h1>
-    <p class="mt-1 text-gray-600">
-      {{ dog.breed || 'Rasa nieuzupełniona' }}
-      @if (dog.sex) {
-        · {{ dog.sex }}
-      }
-    </p>
-    @if (dog.description) {
-      <p class="mt-5 whitespace-pre-wrap">{{ dog.description }}</p>
-    }
-    @if (galleryImages().length) {
-      <div class="mt-6"><app-image-gallery [images]="galleryImages()" /></div>
-    }
+  <section class="dog-profile">
+    <a
+      [routerLink]="canManageDog(dog) ? '/my-dogs' : '/dogs'"
+      class="text-sm font-semibold text-[#51477f] hover:underline"
+      >← {{ canManageDog(dog) ? 'Moje psy' : 'Poznaj psy' }}</a
+    >
+    <div class="mt-5">
+      <header class="dog-profile-hero">
+        <div class="dog-profile-photo">
+          @if (dog.images[0] && !heroFailed()) {
+            <img
+              [src]="imageUrl(dog.images[0].id)"
+              [alt]="dog.name"
+              (error)="heroFailed.set(true)"
+            />
+          } @else {
+            <app-icon name="paw" class="dog-profile-placeholder" />
+          }
+        </div>
+        <div>
+          <p class="barkly-eyebrow">Profil psa</p>
+          <h1 class="barkly-page-title mt-3">{{ dog.name }}</h1>
+          <div class="dog-profile-tags">
+            @if (dog.breed) {
+              <span>{{ dog.breed }}</span>
+            }
+            @if (dog.sex) {
+              <span>{{ dog.sex }}</span>
+            }
+            @if (dog.birthDate) {
+              <span>Data urodzenia: {{ dog.birthDate | date: 'dd.MM.yyyy' }}</span>
+            }
+          </div>
+          @if (dog.description) {
+            <p class="dog-profile-description">{{ dog.description }}</p>
+          }
+          @if (dog.owner || managedDogIds().has(dog.id)) {
+            <a
+              routerLink="/my-dogs"
+              [queryParams]="{ edit: dog.id }"
+              class="barkly-button-secondary mt-5"
+              >Zarządzaj profilem</a
+            >
+          }
+          @if (dog.visibility === 'PUBLIC') {
+            <button
+              type="button"
+              class="mt-3 inline-flex min-h-11 w-fit items-center rounded-full border border-[#d9e3f3] px-4 font-medium text-[#51477f] hover:bg-[#f0edf7]"
+              (click)="shareDog(dog)"
+            >
+              Udostępnij profil <span class="ml-1" aria-hidden="true">↗</span>
+            </button>
+            @if (shareMessage()) {
+              <p role="status" class="mt-2 text-sm text-slate-600">{{ shareMessage() }}</p>
+            }
+          }
+        </div>
+      </header>
+      <div class="dog-profile-columns">
+        <div>
+          @if (auth.currentUser()) {
+            <section class="dog-stories" aria-labelledby="dog-stories-title">
+              <div class="dog-stories-heading">
+                <h2 #storiesHeading id="dog-stories-title" tabindex="-1">
+                  Publikacje o {{ dog.name }}
+                </h2>
+                @if (dog.owner || managedDogIds().has(dog.id)) {
+                  <a
+                    routerLink="/community"
+                    [queryParams]="{ dog: dog.id }"
+                    fragment="nowa-historia"
+                    >Dodaj publikację →</a
+                  >
+                } @else {
+                  <a routerLink="/community">Otwórz społeczność →</a>
+                }
+              </div>
+              @if (postsLoading()) {
+                <p role="status">Ładujemy publikacje…</p>
+              } @else if (postsError()) {
+                <app-retry-notice
+                  message="Nie udało się pobrać publikacji."
+                  (retry)="storiesHeading.focus(); retryPosts()"
+                />
+              } @else {
+                @for (post of posts(); track post.id) {
+                  <article class="dog-story">
+                    @if (post.hasImage) {
+                      <img
+                        [src]="postImageUrl(post.id)"
+                        [alt]="'Zdjęcie psa ' + dog.name"
+                        loading="lazy"
+                        (error)="$any($event.target).hidden = true"
+                      />
+                    }
+                    <div>
+                      <p class="dog-story-meta">
+                        {{ post.ownerDisplayName }} · {{ post.publishedAt | date: 'dd.MM.yyyy' }}
+                      </p>
+                      <p class="dog-story-content">{{ post.content }}</p>
+                      <a routerLink="/community" [fragment]="'post-' + post.id"
+                        >Zobacz rozmowę · {{ post.commentCount }}
+                        {{ commentCountLabel(post.commentCount) }} →</a
+                      >
+                    </div>
+                  </article>
+                } @empty {
+                  <p>Nie ma jeszcze publikacji o tym psie w społeczności.</p>
+                }
+              }
+            </section>
+          } @else {
+            <section class="dog-stories dog-profile-invite">
+              <h2>Publikacje o {{ dog.name }}</h2>
+              <p>Zaloguj się, aby zobaczyć wpisy społeczności i rozmowy o tym psie.</p>
+              <a routerLink="/account" [queryParams]="{ returnUrl: '/dogs/' + dog.id }"
+                >Zaloguj się →</a
+              >
+            </section>
+          }
+        </div>
+        <aside class="dog-profile-aside" [attr.aria-label]="'Informacje o psie ' + dog.name">
+          <section>
+            <h2>Informacje o psie</h2>
+            <dl>
+              @if (dog.breed) {
+                <div>
+                  <dt>Rasa</dt>
+                  <dd>{{ dog.breed }}</dd>
+                </div>
+              }
+              @if (dog.sex) {
+                <div>
+                  <dt>Płeć</dt>
+                  <dd>{{ dog.sex }}</dd>
+                </div>
+              }
+              @if (dog.birthDate) {
+                <div>
+                  <dt>Data urodzenia</dt>
+                  <dd>{{ dog.birthDate | date: 'dd.MM.yyyy' }}</dd>
+                </div>
+              }
+            </dl>
+            @if (!dog.breed && !dog.sex && !dog.birthDate) {
+              <p>Opiekun nie dodał jeszcze szczegółowych informacji.</p>
+            }
+          </section>
+          @if (galleryImages().length) {
+            <section class="dog-profile-gallery" aria-labelledby="dog-gallery-title">
+              <h2 id="dog-gallery-title">Galeria: {{ dog.name }}</h2>
+              <app-image-gallery [images]="galleryImages()" />
+            </section>
+          }
+        </aside>
+      </div>
+    </div>
   </section>
 } @else {
-  <p class="text-gray-600">{{ error() || 'Ładowanie…' }}</p>
+  @if (error()) {
+    <div role="alert" class="barkly-card space-y-4 p-6 text-slate-700">
+      <p>{{ error() }}</p>
+      <div class="flex flex-wrap gap-3">
+        @if (canRetry()) {
+          <button type="button" class="barkly-button" (click)="retry()">Spróbuj ponownie</button>
+        }
+        <a routerLink="/dogs" class="barkly-button-secondary">Wróć do listy psów</a>
+      </div>
+    </div>
+  } @else {
+    <p role="status" class="text-slate-600">Ładowanie profilu…</p>
+  }
 }

@@ -22,11 +22,19 @@ class AdminUserController {
     PageResponse<AdminUserResponse> search(
             @RequestParam(defaultValue = "") String query,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) UserRole role,
+            @RequestParam(required = false) Boolean active) {
         if (page < 0 || size < 1 || size > 100 || query.length() > 200) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
+        if (role != null || active != null) return users.search(query, role, active, page, size);
         return users.search(query, page, size);
+    }
+
+    @GetMapping("/summary")
+    AdminUserService.Summary summary() {
+        return users.summary();
     }
 
     @PutMapping("/{id}")

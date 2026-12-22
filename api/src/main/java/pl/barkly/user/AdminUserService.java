@@ -36,6 +36,30 @@ class AdminUserService {
                 AdminUserResponse::from);
     }
 
+    @Transactional(readOnly = true)
+    public PageResponse<AdminUserResponse> search(
+            String query, UserRole role, Boolean active, int page, int size) {
+        requireAdmin();
+        String escaped = query.trim().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return PageResponse.from(
+                users.searchFiltered(
+                        escaped, role, active, PageRequest.of(page, size, Sort.by("id"))),
+                AdminUserResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public Summary summary() {
+        requireAdmin();
+        return new Summary(
+                users.count(),
+                users.countByActive(true),
+                users.countByActive(false),
+                users.countByRole(UserRole.SCHOOL_ADMIN),
+                users.countByRole(UserRole.SUPER_ADMIN));
+    }
+
+    record Summary(long total, long active, long inactive, long schoolAdmins, long superAdmins) {}
+
     @Transactional
     public AdminUserResponse update(long id, UserRole role, boolean active) {
         // Serialize administrative access changes before checking the actor's current permissions.

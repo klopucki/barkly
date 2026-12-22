@@ -15,6 +15,7 @@ export async function messageFixture(audience: 'schools' | 'trainings') {
   fixture.detectChanges();
   fixture.componentInstance.message = 'Ważna wiadomość';
   return {
+    fixture,
     component: fixture.componentInstance,
     http: TestBed.inject(HttpTestingController),
     audience,

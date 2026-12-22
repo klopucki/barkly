@@ -37,4 +37,38 @@ describe('TrainingCard', () => {
     fixture.detectChanges();
     Assertions.remainingCapacity(fixture);
   });
+
+  it('shows the event location when one is provided', () => {
+    const fixture = Fixtures.trainingCard();
+    fixture.componentRef.setInput('training', {
+      ...fixture.componentInstance.training(),
+      locationAddress: 'Warszawa, Park Leśny',
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.training-location')?.textContent).toContain(
+      'Warszawa, Park Leśny',
+    );
+  });
+
+  it('hides an unavailable photo and displays a replacement image', () => {
+    const fixture = Fixtures.trainingCard();
+    fixture.componentRef.setInput('training', {
+      ...fixture.componentInstance.training(),
+      imageKey: 'first.jpg',
+    });
+    fixture.detectChanges();
+    const image = fixture.nativeElement.querySelector('.training-image') as HTMLImageElement;
+    expect(image.getAttribute('src')).toContain('first.jpg');
+    image.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.training-image')).toBeNull();
+    fixture.componentRef.setInput('training', {
+      ...fixture.componentInstance.training(),
+      imageKey: 'second.jpg',
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.training-image')?.getAttribute('src')).toContain(
+      'second.jpg',
+    );
+  });
 });

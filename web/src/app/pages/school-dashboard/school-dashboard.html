@@ -1,0 +1,192 @@
+<section class="school-space" [class.calendar-active]="calendarOpen()">
+  <header class="school-space-header">
+    <div class="school-space-identity">
+      @if (selectedSchool(); as school) {
+        <span class="school-space-avatar" aria-hidden="true">
+          {{ school.name.charAt(0).toUpperCase() }}
+          @if (school.profileImageKey || school.images?.[0]?.imageKey; as imageKey) {
+            <img
+              [src]="schoolImageUrl(imageKey)"
+              alt=""
+              (error)="$any($event.target).hidden = true"
+            />
+          }
+        </span>
+      }
+      <div>
+        <p>PRZESTRZEŃ SZKOŁY</p>
+        <h1 #dashboardTitle tabindex="-1">{{ selectedSchool()?.name || 'Moja szkoła' }}</h1>
+        @if (selectedSchool()?.address) {
+          <p class="school-space-address">{{ selectedSchool()?.address }}</p>
+        }
+      </div>
+    </div>
+    @if (!calendarOpen()) {
+      <a class="barkly-button w-full sm:w-auto" routerLink="/my-school">Zarządzaj szkołami</a>
+    }
+  </header>
+  @if (schools().length > 1) {
+    <label class="school-select"
+      >Wybierz szkołę
+      <select
+        class="barkly-input"
+        #schoolSelection
+        (change)="selectSchool(schoolSelection.value ? +schoolSelection.value : null)"
+      >
+        <option value="" [selected]="selectedSchoolId() === null">Wszystkie moje szkoły</option>
+        @for (school of schools(); track school.id) {
+          <option [value]="school.id" [selected]="selectedSchoolId() === school.id">
+            {{ school.name }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+  @if (loading()) {
+    <p role="status">Ładujemy dane szkoły…</p>
+  } @else if (error()) {
+    <app-retry-notice message="Nie udało się pobrać danych szkoły." (retry)="retry()" />
+  } @else if (!activity()?.managesSchools) {
+    <p>Nie zarządzasz jeszcze żadną szkołą.</p>
+    <a routerLink="/my-school">Moje szkoły →</a>
+  }
+  @if (schools().length || (!loading() && !error() && activity()?.managesSchools)) {
+    @if (!calendarOpen()) {
+      <nav class="school-space-actions" aria-label="Skróty szkoły">
+        <a routerLink="/trainings" [queryParams]="{ new: '1', schoolId: selectedSchool()?.id }"
+          ><app-icon name="plus" /> Dodaj zajęcia</a
+        >
+        <a routerLink="/my-school"><app-icon name="school" /> Zarządzaj szkołami</a>
+        @if (selectedSchool(); as school) {
+          <a [routerLink]="['/schools', school.slug]"
+            ><app-icon name="people" /> Zobacz profil szkoły</a
+          >
+          <a [routerLink]="['/schools', school.slug]" [queryParams]="{ newArticle: '1' }"
+            ><app-icon name="plus" /> Napisz artykuł</a
+          >
+        }
+      </nav>
+    }
+    <nav class="school-space-tabs" aria-label="Panel szkoły">
+      <button type="button" [attr.aria-pressed]="!calendarOpen()" (click)="toggleCalendar(false)">
+        Podsumowanie
+      </button>
+      <button type="button" [attr.aria-pressed]="calendarOpen()" (click)="toggleCalendar(true)">
+        <app-icon name="calendar" /> Kalendarz szkoły
+      </button>
+    </nav>
+    @if (calendarOpen()) {
+      <app-school-calendar [schools]="schools()" [schoolId]="selectedSchoolId()" />
+    } @else {
+      <div class="school-space-grid">
+        <section class="school-space-section" [attr.aria-busy]="loading()">
+          <div class="school-space-heading">
+            <h2>Nadchodzące zajęcia</h2>
+            <a routerLink="/trainings" [queryParams]="{ new: '1', schoolId: selectedSchool()?.id }"
+              >Dodaj zajęcia +</a
+            >
+          </div>
+          @for (training of trainings(); track training.trainingId) {
+            <a class="school-activity" [routerLink]="['/trainings', training.trainingId]">
+              <time [attr.datetime]="training.startAt"
+                ><strong>{{ training.startAt | date: 'dd' }}</strong
+                ><small>{{ training.startAt | date: 'MM.yyyy' }}</small></time
+              >
+              <span
+                ><strong class="break-words">{{ training.title }}</strong
+                ><small
+                  >{{ training.schoolName }} · {{ training.startAt | date: 'HH:mm' }}</small
+                ></span
+              >
+              <span
+                >{{ training.bookedCount }}
+                @if (training.capacity !== null) {
+                  / {{ training.capacity }}
+                }
+                {{ registrationCountLabel(training.bookedCount) }}</span
+              >
+            </a>
+          } @empty {
+            @if (!loading() && !error()) {
+              <p>Brak nadchodzących zajęć dla wybranej szkoły.</p>
+            }
+          }
+          @if (selectedSchool(); as school) {
+            <a
+              class="school-all"
+              [routerLink]="['/schools', school.slug]"
+              [queryParams]="{ tab: 'trainings' }"
+              >Wszystkie zajęcia szkoły →</a
+            >
+          }
+        </section>
+        <div class="school-space-side">
+          <section class="school-space-section" [attr.aria-busy]="loading()">
+            <div class="school-space-heading"><h2>Ostatnie zapisy</h2></div>
+            @for (registration of registrations(); track $index) {
+              <a class="school-activity" [routerLink]="['/trainings', registration.trainingId]">
+                <span
+                  ><strong>{{ registration.ownerName }} i {{ registration.dogName }}</strong
+                  ><small
+                    >{{ registration.trainingTitle }} · {{ registration.schoolName }}</small
+                  ></span
+                >
+                <time [attr.datetime]="registration.createdAt">{{
+                  registration.createdAt | date: 'dd.MM'
+                }}</time>
+              </a>
+            } @empty {
+              @if (!loading() && !error()) {
+                <p>Nie ma jeszcze zapisów na zajęcia.</p>
+              }
+            }
+          </section>
+          <section class="school-space-section" aria-labelledby="school-list-title">
+            <div class="school-space-heading">
+              <h2 id="school-list-title">Moje szkoły</h2>
+              <a routerLink="/my-school">Zarządzaj →</a>
+            </div>
+            @for (school of schools(); track school.id) {
+              <button
+                type="button"
+                class="school-choice"
+                [class.is-selected]="selectedSchool()?.id === school.id"
+                [attr.aria-pressed]="selectedSchool()?.id === school.id"
+                (click)="selectSchool(school.id)"
+              >
+                <span class="school-choice-avatar" aria-hidden="true">
+                  {{ school.name.charAt(0).toUpperCase() }}
+                  @if (school.profileImageKey || school.images?.[0]?.imageKey; as imageKey) {
+                    <img
+                      [src]="schoolImageUrl(imageKey)"
+                      alt=""
+                      loading="lazy"
+                      (error)="$any($event.target).hidden = true"
+                    />
+                  }
+                </span>
+                <span
+                  ><strong>{{ school.name }}</strong>
+                  @if (school.address) {
+                    <small>{{ school.address }}</small>
+                  }
+                </span>
+                <span aria-hidden="true">{{ selectedSchool()?.id === school.id ? '✓' : '→' }}</span>
+              </button>
+            }
+            @if (schools().length > 1) {
+              <button
+                type="button"
+                class="school-all"
+                [attr.aria-pressed]="selectedSchoolId() === null"
+                (click)="selectSchool(null)"
+              >
+                Pokaż wszystkie szkoły
+              </button>
+            }
+          </section>
+        </div>
+      </div>
+    }
+  }
+</section>

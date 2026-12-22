@@ -1,43 +1,119 @@
 @if (article(); as item) {
-  <article class="article-page">
-    <a routerLink="/news" class="article-back">← Wszystkie artykuły</a>
-    <header class="article-header">
-      <p class="barkly-eyebrow">{{ item.schoolName }}</p>
-      <h1>{{ item.title }}</h1>
-      <div class="article-byline">
-        <span class="article-avatar">{{ item.authorDisplayName.slice(0, 1) }}</span>
-        <span
-          ><strong>{{ item.authorDisplayName }}</strong
-          ><small>dla {{ item.schoolName }}</small></span
-        >
-        <time>{{ item.publishedAt | date: 'dd MMMM yyyy' }}</time>
+  <div class="article-layout">
+    <article class="article-page">
+      <div class="article-topbar">
+        <a routerLink="/news" class="article-back">← Wszystkie artykuły</a>
+        <div class="article-topbar-actions">
+          @if (auth.currentUser() && favorites.loaded()) {
+            <button
+              type="button"
+              class="article-save"
+              [attr.aria-pressed]="favorites.has('article', item.id)"
+              (click)="favorites.toggle('article', item.id)"
+            >
+              {{ favorites.has('article', item.id) ? 'Zapisano' : 'Zapisz' }}
+            </button>
+          }
+          <button type="button" class="article-share" (click)="shareArticle()">Udostępnij</button>
+        </div>
       </div>
-    </header>
-    <div class="article-rule" aria-hidden="true"></div>
-    <div
-      class="article-content article-body prose"
-      [innerHTML]="item.content"
-      (click)="openImage($event)"
-    ></div>
-    <app-image-lightbox
-      [src]="enlargedImage()"
-      alt="Zdjęcie w artykule"
-      (closed)="enlargedImage.set(null)"
-    />
-    <footer class="article-footer">
-      <p>
-        Materiał opublikowany przez <strong>{{ item.schoolName }}</strong
-        >.
-      </p>
-      <a routerLink="/schools">Poznaj szkoły →</a>
-    </footer>
-  </article>
-} @else if (notFound()) {
+      <header class="article-header">
+        <p class="barkly-eyebrow">{{ item.schoolName }}</p>
+        <h1>{{ item.title }}</h1>
+        <div class="article-byline">
+          <span class="article-avatar">{{ item.authorDisplayName.slice(0, 1) }}</span>
+          <span
+            ><strong>{{ item.authorDisplayName }}</strong
+            ><small>dla {{ item.schoolName }}</small></span
+          >
+          <time>{{ item.publishedAt | date: 'dd MMMM yyyy' }}</time>
+          @if (readingMinutes(); as minutes) {
+            <span>Około {{ minutes }} min czytania</span>
+          }
+        </div>
+      </header>
+      <div class="article-rule" aria-hidden="true"></div>
+      <div
+        class="article-content article-body prose"
+        [innerHTML]="item.content"
+        (click)="openImage($event)"
+      ></div>
+      <app-image-lightbox
+        [src]="enlargedImage()"
+        alt="Zdjęcie w artykule"
+        (closed)="enlargedImage.set(null)"
+      />
+      <footer class="article-footer">
+        <p>
+          Materiał opublikowany przez <strong>{{ item.schoolName }}</strong
+          >.
+        </p>
+        @if (item.schoolSlug) {
+          <a [routerLink]="['/schools', item.schoolSlug]">Poznaj szkołę →</a>
+        } @else {
+          <a routerLink="/schools">Poznaj szkoły →</a>
+        }
+      </footer>
+      @if (shareMessage()) {
+        <p class="article-share-message" role="status">{{ shareMessage() }}</p>
+      }
+    </article>
+    <aside class="article-related" aria-labelledby="related-title">
+      <div class="article-related-heading">
+        <h2 #relatedHeading id="related-title" tabindex="-1">Najnowsze artykuły</h2>
+        <a routerLink="/news">Wszystkie →</a>
+      </div>
+      @if (suggestionsLoading()) {
+        <p role="status">Ładujemy artykuły…</p>
+      } @else if (suggestionsError()) {
+        <app-retry-notice
+          message="Nie udało się pobrać artykułów."
+          (retry)="relatedHeading.focus(); loadSuggestions()"
+        />
+      } @else {
+        @for (suggestion of suggestions(); track suggestion.id) {
+          <a class="article-related-item" [routerLink]="['/news', suggestion.id]">
+            <span class="article-related-image" aria-hidden="true">
+              @if (articleImage(suggestion.content); as image) {
+                @if (!failedSuggestionImages().has(suggestion.id)) {
+                  <img
+                    [src]="image"
+                    alt=""
+                    loading="lazy"
+                    (error)="suggestionImageFailed(suggestion.id)"
+                  />
+                } @else {
+                  <app-icon name="article" />
+                }
+              } @else {
+                <app-icon name="article" />
+              }
+            </span>
+            <span
+              ><strong>{{ suggestion.title }}</strong>
+              <small
+                >{{ suggestion.schoolName }} ·
+                {{ suggestion.publishedAt | date: 'dd.MM.yyyy' }}</small
+              >
+            </span>
+          </a>
+        } @empty {
+          <p>Nowe artykuły szkół i trenerów pojawią się tutaj.</p>
+        }
+      }
+    </aside>
+  </div>
+} @else if (notFound() || loadError()) {
   <section class="article-error barkly-card">
-    <p class="barkly-eyebrow">Nie znaleziono</p>
-    <h1>Ten artykuł nie jest już dostępny.</h1>
-    <a routerLink="/news" class="barkly-button">Wróć do artykułów</a>
+    <p class="barkly-eyebrow">{{ notFound() ? 'Nie znaleziono' : 'Błąd połączenia' }}</p>
+    <h1>
+      {{ notFound() ? 'Ten artykuł nie jest już dostępny.' : 'Nie udało się pobrać artykułu.' }}
+    </h1>
+    @if (loadError()) {
+      <button type="button" class="barkly-button" (click)="retry()">Spróbuj ponownie</button>
+    }
+    <a routerLink="/news" class="barkly-button-secondary">Wróć do artykułów</a>
   </section>
 } @else {
-  <p class="text-stone-500">Ładowanie artykułu…</p>
+  <p role="status" class="text-slate-500">Ładowanie artykułu…</p>
 }

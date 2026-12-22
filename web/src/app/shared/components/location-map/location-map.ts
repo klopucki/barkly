@@ -2,6 +2,7 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  effect,
   input,
   OnDestroy,
   output,
@@ -40,9 +41,26 @@ export class LocationMap implements AfterViewInit, OnDestroy {
   @ViewChild('map') container!: ElementRef<HTMLDivElement>;
   private map?: MapLibreMap;
   private marker?: Marker;
+  private markerClass?: typeof import('maplibre-gl').Marker;
   private destroyed = false;
   private loaded = false;
+  private loadVersion = 0;
   private resizeObserver?: ResizeObserver;
+
+  constructor() {
+    effect(() => this.syncMarker(this.latitude(), this.longitude()));
+  }
+
+  private syncMarker(latitude: number | null, longitude: number | null): void {
+    if (!this.map || !this.markerClass) return;
+    if (latitude === null || longitude === null) {
+      this.marker?.remove();
+      this.marker = undefined;
+      return;
+    }
+    if (this.marker) this.marker.setLngLat([longitude, latitude]);
+    else this.marker = new this.markerClass().setLngLat([longitude, latitude]).addTo(this.map);
+  }
 
   async ngAfterViewInit(): Promise<void> {
     await this.loadMap();
@@ -59,9 +77,11 @@ export class LocationMap implements AfterViewInit, OnDestroy {
   }
 
   private async loadMap(): Promise<void> {
+    const version = ++this.loadVersion;
     try {
       const maplibre = await import('maplibre-gl');
-      if (this.destroyed) return;
+      if (this.destroyed || version !== this.loadVersion) return;
+      this.markerClass = maplibre.Marker;
       maplibre.setWorkerUrl(
         new URL('assets/maplibre/maplibre-gl-worker.mjs', document.baseURI).href,
       );
@@ -78,14 +98,15 @@ export class LocationMap implements AfterViewInit, OnDestroy {
       this.resizeObserver = new ResizeObserver(() => this.map?.resize());
       this.resizeObserver.observe(this.container.nativeElement);
       this.map.on('load', () => {
+        if (version !== this.loadVersion || this.destroyed) return;
         this.loaded = true;
         this.error.set(false);
       });
       this.map.on('error', (event) => {
         console.warn('Map loading error:', event.error);
-        if (!this.loaded) this.error.set(true);
+        if (version === this.loadVersion && !this.loaded) this.error.set(true);
       });
-      if (hasPoint) this.marker = new maplibre.Marker().setLngLat([lng, lat]).addTo(this.map);
+      this.syncMarker(lat, lng);
       if (this.editable())
         this.map.on('click', (event) => {
           const point = event.lngLat.wrap();
@@ -100,7 +121,7 @@ export class LocationMap implements AfterViewInit, OnDestroy {
         });
     } catch (error) {
       console.error('Map initialization failed:', error);
-      if (!this.destroyed) this.error.set(true);
+      if (!this.destroyed && version === this.loadVersion) this.error.set(true);
     }
   }
   ngOnDestroy(): void {
