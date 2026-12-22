@@ -1,0 +1,54 @@
+<section class="catalog-page subscriptions-page" aria-labelledby="subscriptions-title">
+  <header class="catalog-heading">
+    <div>
+      <h1 id="subscriptions-title" tabindex="-1">Subskrypcje</h1>
+      <p class="catalog-intro">Szkoły, których aktualności i zajęcia obserwujesz.</p>
+    </div>
+    <a class="barkly-button-secondary" routerLink="/schools">Odkryj szkoły</a>
+  </header>
+  @if (notice()) {
+    <p role="status" class="mb-3 text-sm text-emerald-700">{{ notice() }}</p>
+  }
+  @if (actionError()) {
+    <p role="alert" class="mb-3 text-sm text-red-700">{{ actionError() }}</p>
+  }
+  @if (loading()) {
+    <p role="status">Ładowanie subskrypcji…</p>
+  } @else if (error()) {
+    <app-retry-notice message="Nie udało się pobrać subskrypcji." (retry)="retry()" />
+  } @else {
+    <p class="mb-3 text-sm text-slate-600">Subskrybowane szkoły ({{ schools().length }})</p>
+    <div class="subscription-list">
+      @for (school of schools(); track school.id) {
+        <article class="subscription-row">
+          @if (imageKey(school); as key) {
+            <img [src]="imageUrl(key)" alt="" width="72" height="72" loading="lazy" />
+          } @else {
+            <div class="subscription-placeholder" aria-hidden="true">
+              {{ school.name.charAt(0) }}
+            </div>
+          }
+          <div class="subscription-info">
+            <a [routerLink]="['/schools', school.slug]">{{ school.name }}</a>
+            <p>{{ school.address }}</p>
+          </div>
+          <button
+            type="button"
+            class="barkly-button-secondary"
+            [disabled]="busy() !== null"
+            [attr.aria-label]="'Anuluj subskrypcję szkoły ' + school.name"
+            (click)="unsubscribe(school)"
+          >
+            {{ busy() === school.id ? 'Anulowanie…' : 'Anuluj subskrypcję' }}
+          </button>
+        </article>
+      } @empty {
+        <div class="catalog-empty">
+          <h2>Nie subskrybujesz jeszcze żadnej szkoły</h2>
+          <p>Znajdź interesujące Cię szkoły i subskrybuj ich aktualności.</p>
+          <a routerLink="/schools" class="catalog-read">Przeglądaj szkoły →</a>
+        </div>
+      }
+    </div>
+  }
+</section>

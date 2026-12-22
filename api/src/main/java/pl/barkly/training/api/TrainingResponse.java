@@ -9,6 +9,7 @@ public record TrainingResponse(
         String title,
         String trainerName,
         LocalDateTime startAt,
+        LocalDateTime createdAt,
         Integer capacity,
         int bookedCount,
         String imageKey,
@@ -20,4 +21,6 @@ public record TrainingResponse(
         BigDecimal price,
         String locationAddress,
         Double latitude,
-        Double longitude) {}
+        Double longitude,
+        String seriesId,
+        Integer durationMinutes) {}

@@ -6,27 +6,61 @@
   padding-bottom: 1rem;
 }
 .training-search-tools .catalog-search {
+  width: 100%;
+  border-bottom: 1px solid #ded9ec;
+}
+.training-search-field {
+  position: relative;
   width: min(100%, 24rem);
-  border-bottom: 1px solid #d6d3d1;
+}
+.training-search-field .catalog-search {
+  padding-right: 2.8rem;
+}
+.training-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 0.6rem;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  transform: translateY(-50%);
+  place-items: center;
+  border-radius: 999px;
+  color: #706b7e;
+  font-size: 1.25rem;
+}
+.training-search-clear:hover {
+  background: #f0edf7;
+  color: #51477f;
+}
+.training-filter-section {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.training-filter-label {
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 .training-type-filter {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  color: #57534e;
+  color: #58667c;
   font-size: 0.8125rem;
 }
 .training-type-filter select {
   max-width: 16rem;
   min-height: 2.75rem;
   padding: 0.5rem;
-  border-bottom: 1px solid #d6d3d1;
+  border-bottom: 1px solid #ded9ec;
   background: transparent;
-  color: #292524;
+  color: #172447;
   font-size: 0.875rem;
 }
 .training-type-filter select:focus-visible {
-  outline: 2px solid #175c48;
+  outline: 2px solid #655a9b;
   outline-offset: 4px;
 }
 .training-add {
@@ -34,20 +68,42 @@
   min-height: 2.75rem;
   padding: 0.625rem 1rem;
   border-radius: 3px;
-  background: #175c48;
+  background: #655a9b;
   color: white;
   font-size: 0.875rem;
   font-weight: 500;
 }
 .training-add:hover {
-  background: #124a3a;
+  background: #514882;
 }
 @media (max-width: 640px) {
+  .catalog-tools {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+  .catalog-filters {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+  }
+  .training-filter-section .catalog-filters button {
+    min-height: 2.5rem;
+    padding-block: 0.45rem;
+  }
+  .catalog-filters button {
+    min-height: 2.75rem;
+    padding-inline: 0.25rem;
+    text-align: left;
+  }
   .training-search-tools {
     flex-direction: column;
     align-items: stretch;
   }
   .training-search-tools .catalog-search {
+    width: 100%;
+  }
+  .training-search-field {
     width: 100%;
   }
   .training-type-filter {

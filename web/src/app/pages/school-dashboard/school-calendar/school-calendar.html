@@ -1,0 +1,347 @@
+<section class="schedule" aria-label="Kalendarz szkoły">
+  <header class="schedule-header">
+    <div>
+      <h2>Kalendarz szkoły</h2>
+    </div>
+    <div class="schedule-views" aria-label="Widok kalendarza">
+      <button type="button" [attr.aria-pressed]="view() === 'day'" (click)="setView('day')">
+        Dzień
+      </button>
+      <button type="button" [attr.aria-pressed]="view() === 'week'" (click)="setView('week')">
+        Tydzień
+      </button>
+      <button type="button" [attr.aria-pressed]="view() === 'month'" (click)="setView('month')">
+        Miesiąc
+      </button>
+    </div>
+  </header>
+  <div class="schedule-toolbar">
+    <div class="schedule-navigation">
+      <button type="button" aria-label="Poprzedni okres" (click)="move(-1)">‹</button>
+      <button type="button" (click)="today()">Dzisiaj</button>
+      <button type="button" aria-label="Następny okres" (click)="move(1)">›</button>
+      <strong aria-live="polite"
+        >{{
+          view() === 'month' ? (selected() | date: 'LLLL yyyy') : (days()[0] | date: 'dd.MM.yyyy')
+        }}
+        @if (view() === 'week') {
+          – {{ days()[6] | date: 'dd.MM.yyyy' }}
+        }
+      </strong>
+    </div>
+    <button type="button" class="barkly-button schedule-add" (click)="addNext()">+ Dodaj</button>
+    <label
+      >Trener
+      <select
+        class="barkly-input"
+        [value]="trainer()"
+        (change)="trainer.set($any($event.target).value)"
+      >
+        <option value="">Wszyscy trenerzy</option>
+        @for (name of trainers(); track name) {
+          <option [value]="name">{{ name }}</option>
+        }
+      </select>
+    </label>
+  </div>
+  @if (notice()) {
+    <p role="status" class="schedule-notice">{{ notice() }}</p>
+  }
+  @if (loading()) {
+    <p role="status" class="schedule-notice">Ładowanie grafiku…</p>
+  } @else if (error()) {
+    <app-retry-notice message="Nie udało się pobrać grafiku." (retry)="reload()" />
+  } @else if (view() === 'month') {
+    <div class="schedule-month">
+      @for (name of weekdays; track name) {
+        <div class="schedule-weekday">{{ name }}</div>
+      }
+      @for (day of days(); track day.getTime()) {
+        <div class="schedule-cell" [class.outside]="day.getMonth() !== selected().getMonth()">
+          <button
+            type="button"
+            class="schedule-date"
+            [class.today]="isToday(day)"
+            [attr.aria-label]="(day | date: 'dd.MM.yyyy') + ' – otwórz dzień'"
+            (click)="selectDay(day)"
+          >
+            {{ day | date: 'd' }}
+          </button>
+          @if (events(day).length) {
+            <button
+              type="button"
+              class="schedule-month-count"
+              [attr.aria-label]="
+                (day | date: 'dd.MM') + ': ' + events(day).length + ' pozycji w grafiku'
+              "
+              (click)="selectDay(day)"
+            >
+              {{ events(day).length }}
+            </button>
+          }
+          @for (event of events(day); track event.training.id) {
+            @if (event.training.block) {
+              <button
+                type="button"
+                class="schedule-month-event private-block"
+                (click)="editBlock(event.training)"
+              >
+                <strong>{{ timeLabel(event.training) }} {{ event.training.title }}</strong>
+                <small>Blokada czasu</small>
+              </button>
+            } @else {
+              <a
+                class="schedule-month-event"
+                [routerLink]="['/trainings', event.training.id]"
+                [queryParams]="returnParams()"
+              >
+                <strong>{{ timeLabel(event.training) }} {{ event.training.title }}</strong>
+                <small>{{ capacityLabel(event.training) }}</small>
+              </a>
+            }
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <div #timeline class="schedule-scroll" tabindex="0" aria-label="Grafik godzinowy">
+      <div
+        class="schedule-grid"
+        [style.grid-template-columns]="
+          '3.5rem repeat(' +
+          days().length +
+          ', minmax(' +
+          (view() === 'week' ? '9rem' : '12rem') +
+          ', 1fr))'
+        "
+      >
+        <div class="schedule-times">
+          <div class="schedule-day-head"></div>
+          @for (hour of hours; track hour) {
+            <div class="schedule-hour">{{ hour.toString().padStart(2, '0') }}:00</div>
+          }
+        </div>
+        @for (day of days(); track day.getTime()) {
+          <div class="schedule-day">
+            <button
+              type="button"
+              class="schedule-day-head"
+              [class.today]="isToday(day)"
+              (click)="selectDay(day)"
+            >
+              {{ day | date: 'EEE dd.MM' }}
+            </button>
+            <div class="schedule-timeline">
+              @for (hour of hours; track hour) {
+                <button
+                  type="button"
+                  class="schedule-slot"
+                  [disabled]="!canAdd(day, hour)"
+                  [attr.aria-label]="
+                    'Dodaj zajęcia ' + (day | date: 'dd.MM') + ' o ' + hour + ':00'
+                  "
+                  (click)="add(day, hour)"
+                >
+                  <span>+</span>
+                </button>
+              }
+              @for (event of events(day); track event.training.id) {
+                @if (event.training.block) {
+                  <button
+                    type="button"
+                    class="schedule-event private-block"
+                    [style.top.px]="event.start"
+                    [style.height.px]="event.end - event.start"
+                    [style.left.%]="(event.lane / event.lanes) * 100"
+                    [style.width.%]="100 / event.lanes"
+                    (click)="editBlock(event.training)"
+                    [attr.aria-label]="
+                      event.training.title + ', ' + timeLabel(event.training) + ', blokada czasu'
+                    "
+                  >
+                    <strong>{{ timeLabel(event.training) }} · {{ event.training.title }}</strong>
+                    <small>{{ event.training.trainerName }} · Blokada czasu</small>
+                  </button>
+                } @else {
+                  <a
+                    class="schedule-event"
+                    [class.full]="
+                      event.training.capacity !== null &&
+                      event.training.bookedCount >= event.training.capacity
+                    "
+                    [style.top.px]="event.start"
+                    [style.height.px]="event.end - event.start"
+                    [style.left.%]="(event.lane / event.lanes) * 100"
+                    [style.width.%]="100 / event.lanes"
+                    [routerLink]="['/trainings', event.training.id]"
+                    [queryParams]="returnParams()"
+                    [attr.aria-label]="
+                      event.training.title +
+                      ', ' +
+                      timeLabel(event.training) +
+                      ', ' +
+                      capacityLabel(event.training)
+                    "
+                  >
+                    <strong>{{ timeLabel(event.training) }} · {{ event.training.title }}</strong>
+                    <small
+                      >{{ event.training.trainerName }} · {{ capacityLabel(event.training) }}</small
+                    >
+                    @if (schoolId() === null && schools().length > 1) {
+                      <small>{{ schoolNames().get(event.training.schoolId) }}</small>
+                    }
+                  </a>
+                }
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+    <p class="schedule-hint">
+      Kliknij wolną godzinę, aby dodać zajęcia. Starsze zajęcia bez podanego czasu trwania zajmują w
+      grafiku 30 minut.
+    </p>
+  }
+</section>
+@if (newStart(); as start) {
+  <app-modal
+    [title]="editingBlock() ? 'Edytuj blokadę czasu' : 'Dodaj do kalendarza'"
+    [closeDisabled]="saving()"
+    (closed)="close()"
+  >
+    @if (!editingBlock()) {
+      <div class="schedule-views mb-4" aria-label="Rodzaj wydarzenia">
+        <button
+          type="button"
+          [attr.aria-pressed]="entryMode() === 'training'"
+          [disabled]="saving()"
+          (click)="entryMode.set('training')"
+        >
+          Zajęcia
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="entryMode() === 'block'"
+          [disabled]="saving()"
+          (click)="entryMode.set('block')"
+        >
+          Blokada czasu
+        </button>
+      </div>
+    }
+    @if (entryMode() === 'training') {
+      <app-training-form
+        [schoolId]="effectiveSchoolId()"
+        [initialStartAt]="start"
+        [initialTrainerName]="trainer()"
+        [saving]="saving()"
+        [saveError]="saveError()"
+        (trainingSubmitted)="save($event)"
+        (cancelled)="close()"
+      />
+    } @else {
+      <form class="space-y-3" (ngSubmit)="saveBlock()">
+        <p class="text-sm text-slate-600">Widoczne wyłącznie dla osób zarządzających szkołą.</p>
+        <fieldset class="space-y-3" [disabled]="saving()">
+          @if (!editingBlock() && effectiveSchoolId() === null) {
+            <label class="block text-sm font-medium"
+              >Szkoła
+              <select
+                name="schoolId"
+                class="barkly-input mt-1"
+                [(ngModel)]="blockForm.schoolId"
+                required
+              >
+                <option [ngValue]="0">Wybierz szkołę</option>
+                @for (school of schools(); track school.id) {
+                  <option [ngValue]="school.id">{{ school.name }}</option>
+                }
+              </select>
+            </label>
+          }
+          <label class="block text-sm font-medium"
+            >Nazwa
+            <input
+              name="title"
+              class="barkly-input mt-1"
+              [(ngModel)]="blockForm.title"
+              maxlength="200"
+              required
+              placeholder="Np. Przerwa, konsultacja"
+            />
+          </label>
+          <label class="block text-sm font-medium"
+            >Trener
+            <input
+              name="trainer"
+              class="barkly-input mt-1"
+              [(ngModel)]="blockForm.trainerName"
+              maxlength="200"
+              required
+            />
+          </label>
+          <label class="block text-sm font-medium"
+            >Termin
+            <input
+              name="startAt"
+              type="datetime-local"
+              class="barkly-input mt-1"
+              [(ngModel)]="blockForm.startAt"
+              required
+            />
+          </label>
+          <label class="block text-sm font-medium"
+            >Czas trwania (minuty)
+            <input
+              name="duration"
+              type="number"
+              min="5"
+              max="1440"
+              class="barkly-input mt-1"
+              [(ngModel)]="blockForm.durationMinutes"
+              required
+            />
+          </label>
+        </fieldset>
+        @if (saveError()) {
+          <p role="alert" class="text-red-700 text-sm">{{ saveError() }}</p>
+        }
+        <div class="flex flex-wrap gap-2">
+          <button type="submit" class="barkly-button" [disabled]="saving()">Zapisz blokadę</button>
+          <button
+            type="button"
+            class="barkly-button-secondary"
+            [disabled]="saving()"
+            (click)="close()"
+          >
+            Anuluj
+          </button>
+          @if (editingBlock()) {
+            <button
+              type="button"
+              class="barkly-button-secondary text-red-700"
+              [disabled]="saving()"
+              (click)="confirmBlockDelete.set(true)"
+            >
+              Usuń blokadę
+            </button>
+          }
+        </div>
+        @if (confirmBlockDelete()) {
+          <div class="rounded-xl border p-3">
+            <p>Usunąć blokadę czasu?</p>
+            <button
+              type="button"
+              class="barkly-button-secondary text-red-700 mt-2"
+              [disabled]="saving()"
+              (click)="deleteBlock()"
+            >
+              Potwierdź usunięcie
+            </button>
+          </div>
+        }
+      </form>
+    }
+  </app-modal>
+}

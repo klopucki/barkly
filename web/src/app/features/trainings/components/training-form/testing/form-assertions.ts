@@ -41,11 +41,12 @@ export const Assertions = {
       image: null,
     });
   },
-  examDisabledAndTrainerPrefilled(s: FormFixture) {
+  trainingAndTrainerPrefilled(s: FormFixture) {
     const buttons = Array.from(
       s.fixture.nativeElement.querySelectorAll('button'),
     ) as HTMLButtonElement[];
-    expect(buttons.find((button) => button.textContent?.includes('Egzamin'))?.disabled).toBe(true);
+    expect(buttons.some((button) => button.textContent?.includes('Egzamin'))).toBe(false);
+    expect(s.component.form.controls.eventKind.value).toBe('TRAINING');
     expect(s.component.form.controls.trainerName.value).toBe('Anna');
   },
   editedDetailsPreserved(s: FormFixture) {

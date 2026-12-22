@@ -10,4 +10,5 @@ public record BookingResponse(
         String email,
         String dogName,
         String notes,
-        LocalDateTime createdAt) {}
+        LocalDateTime createdAt,
+        String status) {}

@@ -1,152 +1,252 @@
-<section
-  class="mx-auto grid min-h-[calc(100vh-13rem)] max-w-5xl overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xl shadow-stone-900/5 md:grid-cols-[0.95fr_1.05fr]"
->
-  <aside class="relative hidden overflow-hidden bg-stone-950 p-10 text-white md:flex md:flex-col">
-    <div class="absolute -right-20 -top-16 h-64 w-64 rounded-full bg-lime-300/20 blur-3xl"></div>
-    <div class="absolute -bottom-24 -left-12 h-64 w-64 rounded-full bg-amber-300/10 blur-3xl"></div>
-    <a routerLink="/" class="relative text-2xl font-bold tracking-tight">Barkly</a>
-    <div class="relative my-auto">
-      <div
-        class="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-lime-300 text-3xl text-stone-950"
-      >
-        ♡
-      </div>
-      <p class="text-sm font-semibold uppercase tracking-[0.2em] text-lime-300">
-        Wspólna przestrzeń
-      </p>
-      <h1 class="mt-4 text-4xl font-semibold leading-tight">
-        Dobre życie z psem zaczyna się blisko.
-      </h1>
-      <p class="mt-5 max-w-sm leading-7 text-stone-300">
-        Odkrywaj sprawdzone szkoły, treningi i ludzi, którzy rozumieją Twojego psa.
-      </p>
-    </div>
-    <p class="relative text-sm text-stone-400">Dla opiekunów, psów i dobrych relacji.</p>
-  </aside>
-  <div class="flex items-center px-6 py-10 sm:px-10 md:px-12">
-    <div class="w-full">
-      <div class="mb-8">
-        <p class="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-700">
-          Witaj w Barkly
+<section class="account-page" aria-label="Konto Barkly">
+  <h1 id="account-title">Konto Barkly</h1>
+
+  <section class="account-panels" aria-label="Logowanie i zakładanie konta">
+    <article class="account-panel">
+      <header>
+        <h2 #loginTitle id="login-title" tabindex="-1">Zaloguj się</h2>
+      </header>
+      @if (sessionExpired) {
+        <p class="account-error" role="status">
+          Twoja sesja wygasła. Zaloguj się ponownie, aby kontynuować.
         </p>
-        <h1 class="mt-2 text-3xl font-bold tracking-tight text-stone-900">
-          {{ mode() === 'login' ? 'Miło Cię znów widzieć' : 'Załóż swoje konto' }}
-        </h1>
-        <p class="mt-2 text-stone-600">
-          {{
-            mode() === 'login'
-              ? 'Zaloguj się, aby wrócić do swoich spraw.'
-              : 'To zajmie tylko chwilę.'
-          }}
-        </p>
-      </div>
-      <div
-        class="mb-7 grid grid-cols-2 rounded-xl bg-stone-100 p-1"
-        role="tablist"
-        aria-label="Wybierz rodzaj formularza"
+      }
+      <form #loginForm novalidate [attr.aria-busy]="loginSubmitting()" (ngSubmit)="submitLogin()">
+        <fieldset>
+          <label class="account-field" for="loginEmail">
+            <app-icon name="mail" aria-hidden="true" />
+            <input
+              id="loginEmail"
+              [(ngModel)]="loginEmail"
+              (ngModelChange)="clearLoginError()"
+              name="loginEmail"
+              type="email"
+              aria-label="Adres e-mail"
+              [attr.aria-invalid]="loginInvalidField === 'loginEmail'"
+              [attr.aria-describedby]="loginInvalidField === 'loginEmail' ? 'login-error' : null"
+              [readOnly]="loginSubmitting()"
+              autocomplete="email"
+              placeholder="Adres e-mail"
+              maxlength="320"
+              required
+            />
+          </label>
+          <div class="account-field">
+            <app-icon name="lock" aria-hidden="true" />
+            <input
+              id="password"
+              [(ngModel)]="loginPassword"
+              (ngModelChange)="clearLoginError()"
+              name="loginPassword"
+              aria-label="Hasło"
+              [attr.aria-invalid]="loginInvalidField === 'loginPassword'"
+              [attr.aria-describedby]="loginInvalidField === 'loginPassword' ? 'login-error' : null"
+              [readOnly]="loginSubmitting()"
+              [type]="loginPasswordVisible() ? 'text' : 'password'"
+              autocomplete="current-password"
+              placeholder="Hasło"
+              maxlength="100"
+              required
+            />
+            <button
+              type="button"
+              class="account-reveal"
+              [attr.aria-label]="loginPasswordVisible() ? 'Ukryj hasło' : 'Pokaż hasło'"
+              [attr.aria-pressed]="loginPasswordVisible()"
+              (click)="loginPasswordVisible.set(!loginPasswordVisible())"
+            >
+              <app-icon [name]="loginPasswordVisible() ? 'eye-off' : 'eye'" />
+            </button>
+          </div>
+          @if (loginError) {
+            <p id="login-error" class="account-error" role="alert">{{ loginError }}</p>
+          }
+          <button
+            class="account-submit aria-disabled:cursor-wait"
+            type="submit"
+            [attr.aria-disabled]="loginSubmitting()"
+          >
+            {{ loginSubmitting() ? 'Logowanie…' : 'Zaloguj się' }}
+          </button>
+        </fieldset>
+      </form>
+      <div class="account-oauth-divider" aria-hidden="true"><span>lub</span></div>
+      <button
+        type="button"
+        class="account-oauth-button"
+        disabled
+        aria-disabled="true"
+        title="Logowanie przez Google będzie dostępne wkrótce"
       >
-        <button
-          type="button"
-          role="tab"
-          class="rounded-lg px-3 py-2.5 text-sm font-semibold transition"
-          [class.bg-white]="mode() === 'login'"
-          [class.text-stone-950]="mode() === 'login'"
-          [class.shadow-sm]="mode() === 'login'"
-          [class.text-stone-500]="mode() !== 'login'"
-          [attr.aria-selected]="mode() === 'login'"
-          (click)="setMode('login')"
+        <svg aria-hidden="true" viewBox="0 0 48 48">
+          <path
+            fill="#4285F4"
+            d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-2 4.7-4.3 6.1v5.1h7c4.1-3.8 5.9-9.2 5.9-14.9Z"
+          />
+          <path
+            fill="#34A853"
+            d="M24 44c5.9 0 10.8-2 14.4-5.5l-7-5.1c-1.9 1.3-4.3 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.6v5.2A21.7 21.7 0 0 0 24 44Z"
+          />
+          <path
+            fill="#FBBC05"
+            d="M11.8 26.5a13 13 0 0 1 0-8.2v-5.2H4.6a21.7 21.7 0 0 0 0 18.6l7.2-5.2Z"
+          />
+          <path
+            fill="#EA4335"
+            d="M24 9.3c3.2 0 6 1.1 8.2 3.2l6.1-6.1C34.6 2.9 29.8 1 24 1A21.7 21.7 0 0 0 4.6 13.1l7.2 5.2c1.7-5.2 6.5-9 12.2-9Z"
+          />
+        </svg>
+        Kontynuuj z Google
+        <span class="account-oauth-soon">Wkrótce</span>
+      </button>
+      <p class="account-switch">
+        Nie masz jeszcze konta?
+        <a
+          routerLink="."
+          fragment="register-title"
+          queryParamsHandling="preserve"
+          (click)="registerTitle.focus()"
+          >Załóż konto</a
         >
-          Logowanie
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="rounded-lg px-3 py-2.5 text-sm font-semibold transition"
-          [class.bg-white]="mode() === 'register'"
-          [class.text-stone-950]="mode() === 'register'"
-          [class.shadow-sm]="mode() === 'register'"
-          [class.text-stone-500]="mode() !== 'register'"
-          [attr.aria-selected]="mode() === 'register'"
-          (click)="setMode('register')"
-        >
-          Rejestracja
-        </button>
-      </div>
-      <form class="space-y-5" novalidate (ngSubmit)="submit()">
-        @if (mode() === 'register') {
-          <label class="block text-sm font-medium text-stone-800" for="displayName"
-            >Jak mamy się do Ciebie zwracać?<input
-              id="displayName"
-              class="mt-2 w-full rounded-xl border border-stone-300 bg-white px-3 py-3 text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
-              [(ngModel)]="displayName"
-              name="displayName"
+      </p>
+    </article>
+
+    <article class="account-panel" id="rejestracja">
+      <header>
+        <h2 #registerTitle id="register-title" tabindex="-1">Załóż konto</h2>
+      </header>
+      <form
+        #registerForm
+        novalidate
+        [attr.aria-busy]="registerSubmitting()"
+        (ngSubmit)="submitRegistration()"
+      >
+        <fieldset>
+          <label class="account-field" for="registerName">
+            <app-icon name="user" aria-hidden="true" />
+            <input
+              id="registerName"
+              [(ngModel)]="registerDisplayName"
+              (ngModelChange)="clearRegistrationError()"
+              name="registerDisplayName"
+              type="text"
+              aria-label="Nazwa wyświetlana"
+              [attr.aria-invalid]="registerInvalidField === 'registerDisplayName'"
+              [attr.aria-describedby]="
+                registerInvalidField === 'registerDisplayName' ? 'register-error' : null
+              "
+              [readOnly]="registerSubmitting()"
               autocomplete="name"
-              placeholder="np. Ania"
+              placeholder="Nazwa wyświetlana"
               minlength="2"
               maxlength="100"
               required
-          /></label>
-          <label class="block text-sm font-medium text-stone-800" for="role"
-            >Typ konta<select
-              id="role"
-              class="mt-2 w-full rounded-xl border border-stone-300 bg-white px-3 py-3 text-stone-900 outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
-              [(ngModel)]="role"
-              name="role"
+            />
+          </label>
+          <label class="account-field" for="registerEmail">
+            <app-icon name="mail" aria-hidden="true" />
+            <input
+              id="registerEmail"
+              [(ngModel)]="registerEmail"
+              (ngModelChange)="clearRegistrationError()"
+              name="registerEmail"
+              type="email"
+              aria-label="Adres e-mail do rejestracji"
+              [attr.aria-invalid]="registerInvalidField === 'registerEmail'"
+              [attr.aria-describedby]="
+                registerInvalidField === 'registerEmail' ? 'register-error' : null
+              "
+              [readOnly]="registerSubmitting()"
+              autocomplete="email"
+              placeholder="Adres e-mail"
+              maxlength="320"
+              required
+            />
+          </label>
+          <div class="account-field">
+            <app-icon name="lock" aria-hidden="true" />
+            <input
+              id="registerPassword"
+              [(ngModel)]="registerPassword"
+              (ngModelChange)="clearRegistrationError()"
+              name="registerPassword"
+              aria-label="Hasło do rejestracji"
+              [attr.aria-invalid]="registerInvalidField === 'registerPassword'"
+              [attr.aria-describedby]="
+                registerInvalidField === 'registerPassword' ? 'register-error' : null
+              "
+              [readOnly]="registerSubmitting()"
+              [type]="registerPasswordVisible() ? 'text' : 'password'"
+              autocomplete="new-password"
+              placeholder="Hasło (min. 8 znaków)"
+              minlength="8"
+              maxlength="100"
+              required
+            />
+            <button
+              type="button"
+              class="account-reveal"
+              [attr.aria-label]="registerPasswordVisible() ? 'Ukryj hasło' : 'Pokaż hasło'"
+              [attr.aria-pressed]="registerPasswordVisible()"
+              (click)="registerPasswordVisible.set(!registerPasswordVisible())"
+            >
+              <app-icon [name]="registerPasswordVisible() ? 'eye-off' : 'eye'" />
+            </button>
+          </div>
+          <label class="account-field" for="registerPasswordConfirmation">
+            <app-icon name="lock" aria-hidden="true" />
+            <input
+              id="registerPasswordConfirmation"
+              [(ngModel)]="registerPasswordConfirmation"
+              (ngModelChange)="clearRegistrationError()"
+              name="registerPasswordConfirmation"
+              aria-label="Powtórz hasło"
+              [attr.aria-invalid]="registerInvalidField === 'registerPasswordConfirmation'"
+              [attr.aria-describedby]="
+                registerInvalidField === 'registerPasswordConfirmation' ? 'register-error' : null
+              "
+              [readOnly]="registerSubmitting()"
+              [type]="registerPasswordVisible() ? 'text' : 'password'"
+              autocomplete="new-password"
+              placeholder="Powtórz hasło"
+              maxlength="100"
+              required
+            />
+          </label>
+          <label class="account-role" for="registerRole"
+            >Rodzaj konta
+            <select
+              id="registerRole"
+              [(ngModel)]="registerRole"
+              name="registerRole"
+              [disabled]="registerSubmitting()"
             >
               <option value="USER">Opiekun psa</option>
               <option value="SCHOOL_ADMIN">Administrator szkoły</option>
-            </select></label
+            </select>
+          </label>
+          @if (registerError) {
+            <p id="register-error" class="account-error" role="alert">{{ registerError }}</p>
+          }
+          <button
+            class="account-submit aria-disabled:cursor-wait"
+            type="submit"
+            [attr.aria-disabled]="registerSubmitting()"
           >
-        }
-        <label class="block text-sm font-medium text-stone-800" for="email"
-          >Adres e-mail<input
-            id="email"
-            class="mt-2 w-full rounded-xl border border-stone-300 bg-white px-3 py-3 text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
-            [(ngModel)]="email"
-            name="email"
-            type="email"
-            autocomplete="email"
-            placeholder="ty@przyklad.pl"
-            maxlength="320"
-            required
-        /></label>
-        <label class="block text-sm font-medium text-stone-800" for="password"
-          >Hasło<input
-            id="password"
-            class="mt-2 w-full rounded-xl border border-stone-300 bg-white px-3 py-3 text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
-            [(ngModel)]="password"
-            name="password"
-            type="password"
-            [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
-            placeholder="Wpisz hasło"
-            maxlength="100"
-            required
-        /></label>
-        @if (error) {
-          <p
-            class="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-800"
-            role="alert"
-          >
-            {{ error }}
-          </p>
-        }
-        <button
-          type="submit"
-          class="w-full rounded-xl bg-stone-950 px-4 py-3 font-semibold text-white shadow-lg shadow-stone-950/15 transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200"
-        >
-          {{ mode() === 'login' ? 'Zaloguj się' : 'Załóż konto' }}
-        </button>
+            {{ registerSubmitting() ? 'Tworzenie konta…' : 'Załóż konto' }}
+          </button>
+        </fieldset>
       </form>
-      <p class="mt-7 text-center text-sm text-stone-600">
-        {{ mode() === 'login' ? 'Nie masz jeszcze konta?' : 'Masz już konto?' }}
-        <button
-          type="button"
-          class="font-semibold text-emerald-800 underline underline-offset-4"
-          (click)="setMode(mode() === 'login' ? 'register' : 'login')"
+      <p class="account-switch">
+        Masz już konto?
+        <a
+          routerLink="."
+          fragment="login-title"
+          queryParamsHandling="preserve"
+          (click)="loginTitle.focus()"
+          >Zaloguj się</a
         >
-          {{ mode() === 'login' ? 'Zarejestruj się' : 'Zaloguj się' }}
-        </button>
       </p>
-    </div>
-  </div>
+    </article>
+  </section>
 </section>

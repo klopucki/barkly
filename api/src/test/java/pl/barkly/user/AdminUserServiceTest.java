@@ -89,8 +89,11 @@ class AdminUserServiceTest {
     @Test
     void invalidPaginationIsRejected() {
         var controller = new AdminUserController(service);
-        assertThatThrownBy(() -> controller.search("", -1, 20)).hasMessageContaining("400");
-        assertThatThrownBy(() -> controller.search("", 0, 101)).hasMessageContaining("400");
-        assertThatThrownBy(() -> controller.search("", 0, 0)).hasMessageContaining("400");
+        assertThatThrownBy(() -> controller.search("", -1, 20, null, null))
+                .hasMessageContaining("400");
+        assertThatThrownBy(() -> controller.search("", 0, 101, null, null))
+                .hasMessageContaining("400");
+        assertThatThrownBy(() -> controller.search("", 0, 0, null, null))
+                .hasMessageContaining("400");
     }
 }

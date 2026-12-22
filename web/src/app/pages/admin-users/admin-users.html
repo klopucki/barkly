@@ -1,118 +1,207 @@
-<section class="space-y-6">
+<section class="admin-page space-y-6">
   <header>
     <p class="barkly-eyebrow">Administracja</p>
-    <h1 class="barkly-page-title mt-2">Użytkownicy</h1>
-    <p class="mt-3 text-stone-600">Wyszukuj konta, zarządzaj rolami i dostępem do Barkly.</p>
+    <h1 class="barkly-page-title mt-2">Zarządzanie użytkownikami</h1>
+    <p class="mt-3 text-slate-600">Wyszukuj konta, zarządzaj rolami i dostępem do Barkly.</p>
   </header>
-  <form class="flex flex-col gap-3 sm:flex-row" (ngSubmit)="search()">
-    <label class="flex-1">
-      <span class="mb-1 block text-sm font-medium">Imię lub adres e-mail</span>
+  <section #summaryPanel class="space-y-3" aria-label="Podsumowanie kont" tabindex="-1">
+    @if (summaryError()) {
+      <app-retry-notice [message]="summaryError()" (retry)="summaryPanel.focus(); loadSummary()" />
+      @if (summary()) {
+        <p class="text-sm text-slate-600">Wyświetlane dane mogą być nieaktualne.</p>
+      }
+    } @else if (summaryLoading()) {
+      <p role="status" class="text-sm text-slate-600">Ładujemy podsumowanie kont…</p>
+    }
+    @if (summary(); as stats) {
+      <div class="admin-overview" [attr.aria-busy]="summaryLoading()">
+        <article class="admin-stat admin-stat-total">
+          <span>Wszystkie konta</span><strong>{{ stats.total }}</strong>
+        </article>
+        <article class="admin-stat admin-stat-active">
+          <span>Aktywne</span><strong>{{ stats.active }}</strong>
+        </article>
+        <article class="admin-stat admin-stat-inactive">
+          <span>Nieaktywne</span><strong>{{ stats.inactive }}</strong>
+        </article>
+        <article class="admin-stat admin-stat-school">
+          <span>Administratorzy szkół</span><strong>{{ stats.schoolAdmins }}</strong>
+        </article>
+        <article class="admin-stat admin-stat-super">
+          <span>Administratorzy Barkly</span><strong>{{ stats.superAdmins }}</strong>
+        </article>
+      </div>
+    }
+  </section>
+  <form class="admin-search flex flex-col gap-3 sm:flex-row" (ngSubmit)="search()">
+    <label class="admin-search-query">
+      <span class="mb-1 block text-sm font-medium">Szukaj konta</span>
       <input
+        #accountSearch
         class="barkly-input w-full"
+        type="search"
         name="query"
         [(ngModel)]="query"
         maxlength="200"
-        placeholder="Szukaj użytkownika"
+        autocomplete="off"
+        placeholder="Imię lub adres e-mail"
       />
     </label>
-    <button class="barkly-button self-end disabled:opacity-50" [disabled]="loading() || saving()">
-      Szukaj
-    </button>
-  </form>
-  @if (error() && !selected()) {
-    <p role="alert" class="text-red-700">{{ error() }}</p>
-  }
-  @if (success()) {
-    <p role="status" class="text-emerald-800">{{ success() }}</p>
-  }
-  @if (loading()) {
-    <p role="status">Ładowanie użytkowników…</p>
-  }
-  @if (result(); as data) {
-    <p class="text-sm text-stone-600">Liczba kont: {{ data.totalItems }}</p>
-    <div
-      class="overflow-x-auto rounded-2xl border border-stone-200 bg-white"
-      [attr.aria-busy]="loading()"
-    >
-      <table class="w-full text-left text-sm">
-        <thead class="bg-stone-50">
-          <tr>
-            <th scope="col" class="p-4">Użytkownik</th>
-            <th scope="col" class="p-4">Rola</th>
-            <th scope="col" class="p-4">Status</th>
-            <th scope="col" class="p-4">Działania</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (user of data.items; track user.id) {
-            <tr class="border-t border-stone-100">
-              <td class="p-4">
-                <span class="font-semibold">{{ user.displayName }}</span
-                ><span class="block text-stone-500">{{ user.email }}</span>
-              </td>
-              <td class="p-4">{{ roleLabel(user.role) }}</td>
-              <td class="p-4">
-                <span
-                  class="rounded-full px-2 py-1"
-                  [class]="
-                    user.active ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
-                  "
-                  >{{ user.active ? 'Aktywne' : 'Nieaktywne' }}</span
-                >
-              </td>
-              <td class="p-4">
-                @if (user.id === auth.currentUser()?.id) {
-                  <span class="text-stone-500">Twoje konto</span>
-                } @else {
-                  <button
-                    type="button"
-                    class="barkly-button-secondary"
-                    [disabled]="loading()"
-                    (click)="edit(user)"
-                    [attr.aria-label]="'Zarządzaj kontem ' + user.email"
-                  >
-                    Zarządzaj
-                  </button>
-                }
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="4" class="p-8 text-center text-stone-500">
-                Nie znaleziono użytkowników.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+    <label>
+      <span class="mb-1 block text-sm font-medium">Rola</span>
+      <select class="barkly-input w-full" name="roleFilter" [(ngModel)]="roleFilter">
+        <option value="">Wszystkie role</option>
+        <option value="USER">Użytkownik</option>
+        <option value="SCHOOL_ADMIN">Administrator szkoły</option>
+        <option value="SUPER_ADMIN">Administrator Barkly</option>
+      </select>
+    </label>
+    <label>
+      <span class="mb-1 block text-sm font-medium">Status konta</span>
+      <select class="barkly-input w-full" name="statusFilter" [(ngModel)]="statusFilter">
+        <option value="all">Wszystkie statusy</option>
+        <option value="active">Aktywne</option>
+        <option value="inactive">Nieaktywne</option>
+      </select>
+    </label>
+    <div class="admin-search-actions">
+      <button
+        type="submit"
+        class="barkly-button aria-disabled:opacity-50"
+        [attr.aria-disabled]="loading() || saving()"
+      >
+        Zastosuj filtry
+      </button>
+      @if (query || roleFilter || statusFilter !== 'all') {
+        <button
+          type="button"
+          class="admin-clear-filters"
+          [disabled]="loading() || saving()"
+          (click)="
+            accountSearch.focus(); query = ''; roleFilter = ''; statusFilter = 'all'; search()
+          "
+        >
+          Wyczyść
+        </button>
+      }
     </div>
-    @if (data.totalPages > 1) {
-      <nav aria-label="Strony użytkowników" class="flex items-center justify-between gap-3">
-        <button
-          class="barkly-button-secondary disabled:opacity-50"
-          [disabled]="loading() || data.page === 0"
-          (click)="load(data.page - 1)"
-        >
-          Poprzednia
-        </button>
-        <span class="text-sm">Strona {{ data.page + 1 }} z {{ data.totalPages }}</span>
-        <button
-          class="barkly-button-secondary disabled:opacity-50"
-          [disabled]="loading() || data.page + 1 >= data.totalPages"
-          (click)="load(data.page + 1)"
-        >
-          Następna
-        </button>
-      </nav>
-    }
+  </form>
+  @if (success()) {
+    <p role="status" class="text-[#51477f]">{{ success() }}</p>
   }
+  <section #accountList class="space-y-6" aria-label="Wyniki wyszukiwania kont" tabindex="-1">
+    @if (listError()) {
+      <app-retry-notice
+        [message]="listError()"
+        [retryDisabled]="saving()"
+        (retry)="accountList.focus(); retryList()"
+      />
+      @if (result()) {
+        <p class="text-sm text-slate-600">Wyświetlamy wyniki z ostatniego udanego pobrania.</p>
+      }
+    }
+    @if (loading()) {
+      <p role="status">Ładowanie użytkowników…</p>
+    }
+    @if (result(); as data) {
+      <div class="admin-list-heading">
+        <div>
+          <h2>Użytkownicy Barkly</h2>
+          <p>Przegląd kont i uprawnień w serwisie</p>
+        </div>
+        <span class="admin-count" role="status">{{ data.totalItems }} kont</span>
+      </div>
+      <div
+        class="admin-table overflow-x-auto rounded-2xl border border-slate-200 bg-white"
+        [attr.aria-busy]="loading()"
+      >
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-50">
+            <tr>
+              <th scope="col" class="p-4">Użytkownik</th>
+              <th scope="col" class="p-4">Rola</th>
+              <th scope="col" class="p-4">Status</th>
+              <th scope="col" class="p-4">Działania</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of data.items; track user.id) {
+              <tr class="border-t border-slate-100">
+                <td class="p-4">
+                  <div class="admin-person">
+                    <span class="admin-avatar" aria-hidden="true">{{
+                      user.displayName.charAt(0).toUpperCase()
+                    }}</span>
+                    <span
+                      ><span class="font-semibold">{{ user.displayName }}</span
+                      ><span class="block text-slate-500">{{ user.email }}</span></span
+                    >
+                  </div>
+                </td>
+                <td class="p-4" data-label="Rola">{{ roleLabel(user.role) }}</td>
+                <td class="p-4" data-label="Status">
+                  <span
+                    class="rounded-full px-2 py-1"
+                    [class]="user.active ? 'bg-[#f0edf7] text-[#51477f]' : 'bg-red-50 text-red-800'"
+                    >{{ user.active ? 'Aktywne' : 'Nieaktywne' }}</span
+                  >
+                </td>
+                <td class="p-4" data-label="Działania">
+                  @if (user.id === auth.currentUser()?.id) {
+                    <span class="text-slate-500">Twoje konto</span>
+                  } @else {
+                    <button
+                      type="button"
+                      class="barkly-button-secondary"
+                      [disabled]="loading()"
+                      (click)="edit(user)"
+                      [attr.aria-label]="'Zarządzaj kontem ' + user.email"
+                    >
+                      Zarządzaj
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="p-8 text-center text-slate-500">
+                  Nie znaleziono użytkowników.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (data.totalPages > 1) {
+        <nav aria-label="Strony użytkowników" class="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            class="barkly-button-secondary disabled:opacity-50"
+            [disabled]="loading() || data.page === 0"
+            (click)="accountList.focus(); load(data.page - 1)"
+          >
+            Poprzednia
+          </button>
+          <span class="text-sm">Strona {{ data.page + 1 }} z {{ data.totalPages }}</span>
+          <button
+            type="button"
+            class="barkly-button-secondary disabled:opacity-50"
+            [disabled]="loading() || data.page + 1 >= data.totalPages"
+            (click)="accountList.focus(); load(data.page + 1)"
+          >
+            Następna
+          </button>
+        </nav>
+      }
+    }
+  </section>
 </section>
 @if (selected(); as user) {
   <app-modal title="Zarządzaj kontem" (closed)="close()">
-    <form class="space-y-5" (ngSubmit)="save()">
+    <form class="space-y-5" [attr.aria-busy]="saving()" (ngSubmit)="save()">
       <p>
         <strong>{{ user.displayName }}</strong
-        ><span class="block text-sm text-stone-500">{{ user.email }}</span>
+        ><span class="block text-sm text-slate-500">{{ user.email }}</span>
       </p>
       <label class="block"
         ><span class="mb-1 block text-sm font-medium">Rola</span>
@@ -137,7 +226,7 @@
           Administrator serwisu może zarządzać dostępem innych użytkowników.
         </p>
       }
-      <p class="text-sm text-stone-500">
+      <p class="text-sm text-slate-500">
         Zmiana roli lub statusu zakończy dotychczasowe sesje tego użytkownika.
       </p>
       @if (error()) {
@@ -153,8 +242,9 @@
           Anuluj
         </button>
         <button
-          class="barkly-button disabled:opacity-50"
-          [disabled]="saving() || (role === user.role && active === user.active)"
+          type="submit"
+          class="barkly-button aria-disabled:opacity-50"
+          [attr.aria-disabled]="saving() || (role === user.role && active === user.active)"
         >
           {{ saving() ? 'Zapisywanie…' : 'Zapisz zmiany' }}
         </button>

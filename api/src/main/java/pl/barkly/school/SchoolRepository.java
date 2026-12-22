@@ -13,6 +13,11 @@ import java.util.Optional;
 public interface SchoolRepository extends JpaRepository<SchoolEntity, Long> {
     List<SchoolEntity> findAllByOrderByNameAsc();
 
+    @Query(
+            "select s from SchoolEntity s where exists (select sub.schoolId from SchoolSubscription"
+                + " sub where sub.schoolId = s.id and sub.userId = :userId) order by s.name, s.id")
+    List<SchoolEntity> findSubscribedByUserId(Long userId);
+
     List<SchoolEntity> findAllByOwnerIdOrderByNameAsc(Long ownerId);
 
     @Query(
@@ -55,6 +60,19 @@ public interface SchoolRepository extends JpaRepository<SchoolEntity, Long> {
     @Query(
             """
             select school from SchoolEntity school
+            where (:query = ''
+               or lower(school.name) like lower(concat('%', :query, '%'))
+               or lower(school.address) like lower(concat('%', :query, '%'))
+               or lower(school.description) like lower(concat('%', :query, '%'))
+               or lower(school.activities) like lower(concat('%', :query, '%')))
+              and (:city = '' or lower(school.address) like lower(concat('%', :city, '%')))
+            """)
+    Page<SchoolEntity> search(
+            @Param("query") String query, @Param("city") String city, Pageable pageable);
+
+    @Query(
+            """
+            select school from SchoolEntity school
             where school.id in :ids and (:query = ''
                or lower(school.name) like lower(concat('%', :query, '%'))
                or lower(school.address) like lower(concat('%', :query, '%'))
@@ -63,4 +81,21 @@ public interface SchoolRepository extends JpaRepository<SchoolEntity, Long> {
             """)
     Page<SchoolEntity> searchFavorites(
             @Param("query") String query, @Param("ids") List<Long> ids, Pageable pageable);
+
+    @Query(
+            """
+            select school from SchoolEntity school
+            where school.id in :ids
+              and (:query = ''
+               or lower(school.name) like lower(concat('%', :query, '%'))
+               or lower(school.address) like lower(concat('%', :query, '%'))
+               or lower(school.description) like lower(concat('%', :query, '%'))
+               or lower(school.activities) like lower(concat('%', :query, '%')))
+              and (:city = '' or lower(school.address) like lower(concat('%', :city, '%')))
+            """)
+    Page<SchoolEntity> searchFavorites(
+            @Param("query") String query,
+            @Param("city") String city,
+            @Param("ids") List<Long> ids,
+            Pageable pageable);
 }

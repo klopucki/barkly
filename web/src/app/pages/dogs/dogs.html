@@ -1,33 +1,188 @@
-<section>
+<section class="dogs-page">
   <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="barkly-eyebrow">Społeczność Barkly</p>
-      <h1 class="barkly-page-title mt-2">Psy, które warto poznać</h1>
-      <p class="mt-3 text-stone-600">Profile psiaków i ich codzienne historie.</p>
+      <h1 #catalogHeading class="barkly-page-title mt-2" tabindex="-1">Katalog psów</h1>
+      <p class="mt-3 text-slate-600">Poznaj psy z naszej społeczności Barkly.</p>
     </div>
     @if (auth.currentUser()) {
-      <a routerLink="/my-dogs" class="barkly-button-secondary">Moje psy</a>
+      <a routerLink="/my-dogs" [queryParams]="{ new: '1' }" class="barkly-button"
+        >Dodaj swojego psa</a
+      >
     }
   </div>
-  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    @for (dog of dogs(); track dog.id) {
-      <a [routerLink]="['/dogs', dog.id]" class="barkly-card group overflow-hidden">
-        @if (dog.images[0]; as image) {
-          <img
-            class="h-52 w-full object-cover transition duration-500 group-hover:scale-105"
-            [src]="imageUrl(image.id)"
-            [alt]="dog.name"
+  @if (loading()) {
+    <p role="status" class="text-slate-600">Ładujemy profile psów…</p>
+  } @else if (error()) {
+    <app-retry-notice
+      message="Nie udało się pobrać profili psów."
+      (retry)="catalogHeading.focus(); load()"
+    />
+  } @else {
+    @if (dogs().length) {
+      <div class="mb-6 flex flex-wrap items-end gap-3">
+        <label class="block w-full max-w-md text-sm font-semibold text-slate-800">
+          Szukaj psa
+          <input
+            type="search"
+            class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal outline-none focus:border-[#655a9b] focus:ring-4 focus:ring-[#f0edf7]"
+            placeholder="Imię lub rasa"
+            autocomplete="off"
+            spellcheck="false"
+            [ngModel]="query()"
+            (ngModelChange)="query.set($event)"
           />
+        </label>
+        @if (query()) {
+          <button type="button" class="barkly-button-secondary" (click)="query.set('')">
+            Wyczyść
+          </button>
         }
-        <div class="p-5">
-          <h2 class="text-xl font-semibold tracking-tight">{{ dog.name }}</h2>
-          <p class="mt-1 text-stone-600">{{ dog.breed || 'Rasa nieuzupełniona' }}</p>
-        </div>
-      </a>
-    } @empty {
-      <p class="rounded-2xl border border-dashed border-stone-300 p-8 text-stone-600">
-        Nie ma jeszcze profili dostępnych dla Ciebie.
-      </p>
+        <p class="w-full text-sm text-slate-600" role="status" aria-live="polite">
+          {{ filteredDogs().length }} {{ profileCountLabel(filteredDogs().length) }}
+        </p>
+        <button
+          type="button"
+          class="dogs-filter-toggle"
+          [attr.aria-expanded]="filtersOpen()"
+          aria-controls="dogs-filters"
+          aria-label="Filtruj katalog psów"
+          (click)="filtersOpen.update((open) => !open)"
+        >
+          {{ filtersOpen() ? 'Ukryj filtry' : 'Filtry' }}
+          @if (breed() || sex() || age() !== 'all') {
+            <span aria-label="Aktywne filtry">•</span>
+          }
+        </button>
+      </div>
     }
-  </div>
+    <div class="dogs-layout">
+      <div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          @for (dog of filteredDogs(); track dog.id) {
+            <a
+              [routerLink]="['/dogs', dog.id]"
+              class="barkly-card dog-directory-card group overflow-hidden"
+            >
+              @if (dog.images[0] && !failedImages().has(dog.id)) {
+                <img
+                  class="dog-directory-image h-52 w-full object-cover transition duration-500 group-hover:scale-105"
+                  [src]="imageUrl(dog.images[0].id)"
+                  [alt]="dog.name"
+                  loading="lazy"
+                  (error)="imageFailed(dog.id)"
+                />
+              } @else {
+                <div
+                  class="dog-directory-image flex h-52 items-center justify-center bg-[#f0edf7] text-[#8275b2]"
+                  aria-hidden="true"
+                >
+                  <app-icon name="paw" />
+                </div>
+              }
+              <div class="dog-directory-story p-5">
+                <h2 class="text-xl font-semibold tracking-tight">{{ dog.name }}</h2>
+                <p class="mt-1 text-slate-600">{{ dog.breed || 'Rasa nieuzupełniona' }}</p>
+                @if (ageLabel(dog.birthDate); as age) {
+                  <p class="mt-1 text-sm text-slate-500">{{ age }}</p>
+                }
+                @if (dog.description) {
+                  <p class="dog-card-description">{{ dog.description }}</p>
+                }
+              </div>
+            </a>
+          } @empty {
+            <div class="rounded-2xl border border-dashed border-slate-300 p-8 text-slate-600">
+              <p>
+                {{
+                  dogs().length
+                    ? 'Nie znaleźliśmy psa spełniającego wybrane kryteria.'
+                    : 'Nie ma jeszcze profili dostępnych dla Ciebie.'
+                }}
+              </p>
+              @if (dogs().length) {
+                <button type="button" class="barkly-button-secondary mt-4" (click)="clearFilters()">
+                  Wyczyść wyszukiwanie i filtry
+                </button>
+              } @else if (auth.currentUser()) {
+                <a routerLink="/my-dogs" [queryParams]="{ new: '1' }" class="barkly-button mt-4">
+                  Dodaj swojego psa
+                </a>
+              }
+            </div>
+          }
+        </div>
+      </div>
+      @if (dogs().length) {
+        <aside
+          id="dogs-filters"
+          class="dogs-filters"
+          [class.filters-open]="filtersOpen()"
+          aria-labelledby="dogs-filters-title"
+        >
+          <h2 id="dogs-filters-title">Dopasuj katalog</h2>
+          <p>Wybierz cechy, które Cię interesują.</p>
+          <label
+            >Rasa
+            <select class="barkly-input" [ngModel]="breed()" (ngModelChange)="breed.set($event)">
+              <option value="">Wszystkie rasy</option>
+              @for (option of breeds(); track option) {
+                <option [value]="option">{{ option }}</option>
+              }
+            </select>
+          </label>
+          <label
+            >Płeć
+            <select class="barkly-input" [ngModel]="sex()" (ngModelChange)="sex.set($event)">
+              <option value="">Dowolna</option>
+              @for (option of sexes(); track option) {
+                <option [value]="option">{{ option }}</option>
+              }
+            </select>
+          </label>
+          <label
+            >Wiek
+            <select class="barkly-input" [ngModel]="age()" (ngModelChange)="age.set($event)">
+              <option value="all">Dowolny wiek</option>
+              <option value="under-one">Poniżej roku</option>
+              <option value="one-to-seven">1–7 lat</option>
+              <option value="eight-plus">8 lat i więcej</option>
+            </select>
+          </label>
+          @if (age() !== 'all') {
+            <p>Wyniki obejmują psy z uzupełnioną datą urodzenia.</p>
+          }
+          <button
+            type="button"
+            class="barkly-button-secondary"
+            (click)="clearFilters()"
+            [disabled]="!query() && !breed() && !sex() && age() === 'all'"
+          >
+            Wyczyść filtry
+          </button>
+          <section class="dogs-articles" aria-labelledby="dogs-articles-title">
+            <h2 #articlesHeading id="dogs-articles-title" tabindex="-1">Warto przeczytać</h2>
+            @if (articlesLoading()) {
+              <p role="status">Ładujemy artykuły…</p>
+            } @else if (articlesError()) {
+              <app-retry-notice
+                message="Nie udało się pobrać artykułów."
+                (retry)="articlesHeading.focus(); loadArticles()"
+              />
+            } @else {
+              @for (article of articles(); track article.id) {
+                <a class="dogs-article" [routerLink]="['/news', article.id]">
+                  <strong>{{ article.title }}</strong
+                  ><small>{{ article.schoolName }}</small>
+                </a>
+              } @empty {
+                <p>Nie ma jeszcze artykułów.</p>
+              }
+              <a class="dogs-articles-all" routerLink="/news">Wszystkie artykuły →</a>
+            }
+          </section>
+        </aside>
+      }
+    </div>
+  }
 </section>

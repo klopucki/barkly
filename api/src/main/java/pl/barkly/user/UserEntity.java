@@ -25,6 +25,9 @@ public class UserEntity {
     @Column(nullable = false)
     private String displayName;
 
+    @Column(name = "profile_image_key")
+    private String profileImageKey;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private UserRole role;
@@ -76,8 +79,16 @@ public class UserEntity {
         return displayName;
     }
 
+    public String getProfileImageKey() {
+        return profileImageKey;
+    }
+
     public void updateDisplayName(String displayName) {
         this.displayName = displayName;
+    }
+
+    public void updateProfileImage(String profileImageKey) {
+        this.profileImageKey = profileImageKey;
     }
 
     public UserRole getRole() {

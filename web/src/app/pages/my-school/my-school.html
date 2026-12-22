@@ -18,7 +18,7 @@
   @if (!auth.currentUser()) {
     <div class="catalog-empty">
       <h2>Zaloguj się, aby zarządzać szkołami</h2>
-      <a routerLink="/account" class="catalog-read"
+      <a routerLink="/account" [queryParams]="{ returnUrl: '/my-school' }" class="catalog-read"
         >Przejdź do logowania <span aria-hidden="true">↗</span></a
       >
     </div>
@@ -35,13 +35,14 @@
       @for (s of mine(); track s.id) {
         <article class="catalog-entry">
           <div class="catalog-visual">
-            @if (profileImageKey(s); as profileKey) {
+            @if (profileImageKey(s) && !failedImages().has(profileImageKey(s)!)) {
               <img
-                [src]="schoolImageUrl(profileKey)"
+                [src]="schoolImageUrl(profileImageKey(s)!)"
                 [alt]="s.name"
                 width="320"
                 height="240"
                 loading="lazy"
+                (error)="imageFailed(profileImageKey(s)!)"
               />
             } @else {
               <div class="catalog-no-photo" aria-label="Brak zdjęcia szkoły">
@@ -65,12 +66,26 @@
             <h2>
               <a [routerLink]="['/schools', s.slug]">{{ s.name }}</a>
             </h2>
-            <p class="catalog-excerpt">
-              {{
+            <p
+              class="catalog-excerpt"
+              [innerHTML]="
                 s.description || s.activities || 'Uzupełnij profil, aby przedstawić swoją szkołę.'
-              }}
-            </p>
+                  | profileText
+              "
+            ></p>
             <div class="school-actions">
+              <a
+                routerLink="/school-dashboard"
+                [queryParams]="{ schoolId: s.id }"
+                class="catalog-read"
+                >Pulpit szkoły <span aria-hidden="true">↗</span></a
+              >
+              <a
+                [routerLink]="['/schools', s.slug]"
+                [queryParams]="{ edit: '1' }"
+                class="school-edit"
+                >Edytuj profil</a
+              >
               <a [routerLink]="['/schools', s.slug]" class="catalog-read"
                 >Profil i artykuły <span aria-hidden="true">↗</span></a
               >
@@ -80,12 +95,15 @@
       } @empty {
         @if (!loading() && !error) {
           <div class="catalog-empty">
-            <h2>Tu zaczyna się Twoja szkoła</h2>
-            <p>Dodaj pierwszy profil, przedstaw ofertę i publikuj artykuły dla opiekunów psów.</p>
             @if (canCreateSchools()) {
+              <h2>Tu zaczyna się Twoja szkoła</h2>
+              <p>Dodaj pierwszy profil, przedstaw ofertę i publikuj artykuły dla opiekunów psów.</p>
               <button type="button" class="catalog-text-button" (click)="openCreateDialog()">
                 Dodaj pierwszą szkołę <span aria-hidden="true">↗</span>
               </button>
+            } @else {
+              <h2>Nie zarządzasz jeszcze żadną szkołą</h2>
+              <p>Gdy otrzymasz dostęp do szkoły, jej profil pojawi się w tym miejscu.</p>
             }
           </div>
         }
@@ -93,58 +111,46 @@
     </div>
   }
   @if (showFormDialog) {
-    <div
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Formularz szkoły"
-      (click)="closeFormDialog()"
-    >
-      <form
-        class="max-h-full w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"
-        (click)="$event.stopPropagation()"
-        (ngSubmit)="save()"
-      >
-        <div class="mb-5 flex items-center justify-between">
-          <h2 class="text-2xl font-bold">{{ editing ? 'Edytuj szkołę' : 'Dodaj szkołę' }}</h2>
-          <button
-            type="button"
-            class="text-2xl leading-none"
-            aria-label="Zamknij"
-            (click)="closeFormDialog()"
-          >
-            ×
-          </button>
-        </div>
+    <app-modal title="Dodaj szkołę" [closeDisabled]="saving()" (closed)="closeFormDialog()">
+      <form (ngSubmit)="save()">
         <div class="space-y-3">
-          <input
-            class="w-full rounded border p-2"
-            [(ngModel)]="form.name"
-            name="name"
-            placeholder="Nazwa szkoły"
-            required
-          /><input
-            class="w-full rounded border p-2"
-            [(ngModel)]="form.address"
-            name="address"
-            placeholder="Adres"
-            required
-          /><input
-            class="w-full rounded border p-2"
-            [(ngModel)]="form.krs"
-            name="krs"
-            placeholder="KRS (opcjonalnie)"
-          />
+          <label class="block text-sm font-medium"
+            >Nazwa szkoły<input
+              class="barkly-input mt-2 w-full"
+              [(ngModel)]="form.name"
+              name="name"
+              placeholder="Nazwa szkoły"
+              minlength="2"
+              maxlength="200"
+              required /></label
+          ><label class="block text-sm font-medium"
+            >Adres<input
+              class="barkly-input mt-2 w-full"
+              [(ngModel)]="form.address"
+              name="address"
+              placeholder="Adres"
+              maxlength="300"
+              required /></label
+          ><label class="block text-sm font-medium"
+            >KRS (opcjonalnie)<input
+              class="barkly-input mt-2 w-full"
+              [(ngModel)]="form.krs"
+              name="krs"
+              placeholder="KRS (opcjonalnie)"
+              maxlength="14"
+          /></label>
           <app-profile-editor
             name="description"
             [(ngModel)]="form.description"
             label="Profil szkoły"
+            [maxLength]="5000"
             placeholder="Przedstaw swoją szkołę i sposób pracy"
           />
           <app-profile-editor
             name="history"
             [(ngModel)]="form.history"
             label="Historia szkoły (opcjonalnie)"
+            [maxLength]="5000"
             placeholder="Jak powstała Twoja szkoła?"
           />
         </div>
@@ -152,15 +158,26 @@
           <p class="mt-3 text-sm text-red-700" role="alert">{{ error }}</p>
         }
         <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
-          <button type="button" class="school-action" (click)="closeFormDialog()">Anuluj</button
-          ><button class="school-action school-action-primary">
-            {{ editing ? 'Zapisz zmiany' : 'Utwórz szkołę' }}
+          <button
+            type="button"
+            class="school-action"
+            [disabled]="saving()"
+            (click)="closeFormDialog()"
+          >
+            Anuluj</button
+          ><button class="school-action school-action-primary" [disabled]="saving()">
+            {{ saving() ? 'Zapisywanie…' : 'Utwórz szkołę' }}
           </button>
         </div>
       </form>
-    </div>
+    </app-modal>
   }
   @if (error && !showFormDialog) {
-    <p class="mt-3 text-red-700" role="alert">{{ error }}</p>
+    <p class="mt-3 text-red-700" role="alert">
+      {{ error }}
+      <button type="button" class="font-semibold underline" [disabled]="loading()" (click)="load()">
+        Spróbuj ponownie
+      </button>
+    </p>
   }
 </section>

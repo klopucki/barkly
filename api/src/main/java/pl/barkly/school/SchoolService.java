@@ -50,16 +50,31 @@ public class SchoolService {
     @Transactional(readOnly = true)
     public PageResponse<SchoolResponse> search(
             String query, int page, int size, boolean favoritesOnly) {
+        return search(query, "", page, size, favoritesOnly);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<SchoolResponse> search(
+            String query, String city, int page, int size, boolean favoritesOnly) {
         var pageable = pageRequest(page, size);
         if (!favoritesOnly)
             return PageResponse.from(
-                    schools.search(normalizeQuery(query), pageable), this::response);
+                    schools.search(normalizeQuery(query), normalizeQuery(city), pageable),
+                    this::response);
         var ids = favorites.ids(FavoriteType.SCHOOL);
         if (ids.isEmpty())
             return new PageResponse<>(
                     List.of(), pageable.getPageNumber(), pageable.getPageSize(), 0, 0);
         return PageResponse.from(
-                schools.searchFavorites(normalizeQuery(query), ids, pageable), this::response);
+                schools.searchFavorites(normalizeQuery(query), normalizeQuery(city), ids, pageable),
+                this::response);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SchoolResponse> findSubscribed() {
+        return schools.findSubscribedByUserId(users.currentUser().getId()).stream()
+                .map(this::response)
+                .toList();
     }
 
     @Transactional(readOnly = true)

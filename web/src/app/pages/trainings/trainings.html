@@ -1,122 +1,303 @@
-<section class="catalog-page">
+<section class="catalog-page trainings-page">
   <header class="catalog-heading">
     <div>
-      <p class="catalog-kicker">Zajęcia dla Was</p>
-      <h1>Treningi</h1>
+      <h1>Znajdź trening dla swojego psa</h1>
       <p class="catalog-intro">
-        Znajdź odpowiednie zajęcia i wybierz termin dla siebie i swojego psa.
+        Poznaj nadchodzące treningi i wybierz coś dla siebie i swojego psa.
       </p>
     </div>
-    @if (auth.currentUser()?.role !== 'USER' && auth.currentUser()) {
+    @if (canManageSchools()) {
       <button type="button" class="training-add" (click)="openAddTraining()">
         + Dodaj trening
       </button>
     }
   </header>
+  <nav class="catalog-switch" aria-label="Zajęcia i szkoły">
+    <a routerLink="/trainings" aria-current="page">Zajęcia</a>
+    <a routerLink="/schools">Szkoły</a>
+  </nav>
   @if (isAddTrainingOpen()) {
     <app-modal
       [title]="editingTraining() ? 'Edytuj trening' : 'Dodaj trening'"
+      [closeDisabled]="savingTraining()"
       (closed)="closeAddTraining()"
     >
       <app-training-form
         [training]="editingTraining()"
+        [schoolId]="selectedSchoolForNewTraining()"
+        [saving]="savingTraining()"
+        [saveError]="addTrainingError()"
         (trainingSubmitted)="saveTraining($event)"
         (cancelled)="closeAddTraining()"
       />
     </app-modal>
   }
 
-  @if (addTrainingError()) {
+  @if (addTrainingError() && !isAddTrainingOpen()) {
     <p class="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700">
       {{ addTrainingError() }}
     </p>
   }
+  @if (addTrainingSuccess()) {
+    <p
+      role="status"
+      class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800"
+    >
+      {{ addTrainingSuccess() }}
+    </p>
+  }
+  @if (pendingDeleteTraining(); as training) {
+    <app-confirm-dialog
+      title="Odwołaj trening"
+      [message]="'Usunąć trening „' + training.title + '”? Zapisy uczestników zostaną odwołane.'"
+      confirmLabel="Odwołaj trening"
+      [busy]="deleteTrainingBusy()"
+      [error]="deleteTrainingError()"
+      (closed)="cancelDeleteTraining()"
+      (confirmed)="confirmDeleteTraining()"
+    >
+      <label class="mt-4 block text-sm font-medium"
+        >Wiadomość dla zapisanych uczestników (opcjonalnie)
+        <textarea
+          class="barkly-input mt-2 w-full"
+          rows="3"
+          maxlength="1000"
+          [value]="cancellationMessage()"
+          [disabled]="deleteTrainingBusy()"
+          (input)="cancellationMessage.set($any($event.target).value)"
+          placeholder="Powód odwołania lub dodatkowe informacje"
+        ></textarea>
+      </label>
+    </app-confirm-dialog>
+  }
 
-  <div class="training-search-tools">
-    <label class="catalog-search">
-      <svg
-        aria-hidden="true"
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-      >
-        <circle cx="10.5" cy="10.5" r="6.5" />
-        <path d="m16 16 5 5" />
-      </svg>
-      <input
-        type="search"
-        placeholder="Nazwa treningu lub prowadzący"
-        aria-label="Szukaj treningu"
-        #searchInput
-        (input)="search(searchInput.value)"
-      />
-    </label>
-  </div>
-  <div class="catalog-tools">
-    <div class="catalog-filters" aria-label="Filtruj treningi">
-      <button
-        type="button"
-        [class.is-active]="!favoritesOnly()"
-        [attr.aria-pressed]="!favoritesOnly()"
-        (click)="favoritesOnly() && toggleFavorites()"
-      >
-        Wszystkie treningi
-      </button>
-      @if (auth.currentUser()) {
+  <div class="training-discovery-grid">
+    <section class="training-results" aria-label="Wyniki zajęć">
+      <div class="training-search-tools">
+        <div class="training-search-field">
+          <label class="catalog-search">
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 5 5" />
+            </svg>
+            <input
+              type="search"
+              maxlength="200"
+              placeholder="Trening, prowadzący lub miejsce"
+              aria-label="Szukaj treningu, prowadzącego lub miejsca"
+              #searchInput
+              [value]="searchText()"
+              (input)="search(searchInput.value)"
+            />
+          </label>
+          @if (searchText()) {
+            <button
+              type="button"
+              class="training-search-clear"
+              aria-label="Wyczyść wyszukiwanie treningów"
+              (click)="searchInput.focus(); search('')"
+            >
+              ×
+            </button>
+          }
+        </div>
+      </div>
+      <section class="training-filter-toolbar" aria-labelledby="training-filter-title">
+        <h2 id="training-filter-title" class="training-filter-desktop-title">Dopasuj zajęcia</h2>
         <button
           type="button"
-          [class.is-active]="favoritesOnly()"
-          [attr.aria-pressed]="favoritesOnly()"
-          (click)="!favoritesOnly() && toggleFavorites()"
+          class="training-filter-toggle"
+          aria-controls="training-filter-content"
+          [attr.aria-expanded]="mobileFiltersOpen()"
+          (click)="mobileFiltersOpen.set(!mobileFiltersOpen())"
         >
-          Ulubione
+          <span>Filtry zajęć</span
+          ><span aria-hidden="true">{{ mobileFiltersOpen() ? '−' : '+' }}</span>
         </button>
+        <div
+          id="training-filter-content"
+          class="training-filter-content"
+          [class.is-open]="mobileFiltersOpen()"
+        >
+          <div class="training-filter-section">
+            <span class="training-filter-label">Termin</span>
+            <div class="training-filter-options" role="group" aria-label="Termin zajęć">
+              <button
+                type="button"
+                [class.is-active]="upcomingOnly()"
+                [attr.aria-pressed]="upcomingOnly()"
+                (click)="setUpcomingOnly(true)"
+              >
+                Nadchodzące
+              </button>
+              <button
+                type="button"
+                [class.is-active]="!upcomingOnly()"
+                [attr.aria-pressed]="!upcomingOnly()"
+                (click)="setUpcomingOnly(false)"
+              >
+                Wszystkie terminy
+              </button>
+            </div>
+          </div>
+          <div class="training-filter-section">
+            <span class="training-filter-label">Pokaż zajęcia</span>
+            <div class="training-filter-options" role="group" aria-label="Źródło zajęć">
+              <button
+                type="button"
+                [class.is-active]="
+                  !favoritesOnly() && !favoriteSchoolsOnly() && !subscribedSchoolsOnly()
+                "
+                [attr.aria-pressed]="
+                  !favoritesOnly() && !favoriteSchoolsOnly() && !subscribedSchoolsOnly()
+                "
+                (click)="showAllTrainings()"
+              >
+                Wszystkie treningi
+              </button>
+              @if (auth.currentUser()) {
+                <button
+                  type="button"
+                  [class.is-active]="subscribedSchoolsOnly()"
+                  [attr.aria-pressed]="subscribedSchoolsOnly()"
+                  (click)="!subscribedSchoolsOnly() && toggleSubscribedSchools()"
+                >
+                  Z subskrybowanych szkół
+                </button>
+                <button
+                  type="button"
+                  [class.is-active]="favoriteSchoolsOnly()"
+                  [attr.aria-pressed]="favoriteSchoolsOnly()"
+                  (click)="!favoriteSchoolsOnly() && toggleFavoriteSchools()"
+                >
+                  Z ulubionych szkół
+                </button>
+                <button
+                  type="button"
+                  [class.is-active]="favoritesOnly()"
+                  [attr.aria-pressed]="favoritesOnly()"
+                  (click)="!favoritesOnly() && toggleFavorites()"
+                >
+                  Ulubione
+                </button>
+              }
+            </div>
+          </div>
+          @if (
+            searchText() ||
+            favoritesOnly() ||
+            favoriteSchoolsOnly() ||
+            subscribedSchoolsOnly() ||
+            !upcomingOnly()
+          ) {
+            <button type="button" class="training-clear-filters" (click)="clearFilters()">
+              Wyczyść filtry
+            </button>
+          }
+        </div>
+      </section>
+      <div class="training-results-heading">
+        <h2>{{ upcomingOnly() ? 'Nadchodzące zajęcia' : 'Wszystkie zajęcia' }}</h2>
+        <a routerLink="/me/calendar" class="training-school-link">
+          Otwórz kalendarz <span aria-hidden="true">→</span>
+        </a>
+      </div>
+      @if (searchText()) {
+        <p class="training-results-query">Wyniki dla „{{ searchText() }}”</p>
       }
-    </div>
-  </div>
-  @if (isLoading()) {
-    <p class="catalog-status" role="status">Ładowanie treningów…</p>
-  }
-  @if (loadError()) {
-    <div class="catalog-status" role="alert">
-      <p>{{ loadError() }}</p>
-      <button type="button" class="catalog-text-button" (click)="loadTrainings()">
-        Spróbuj ponownie
-      </button>
-    </div>
-  }
-  <div [attr.aria-busy]="isLoading()">
-    @for (training of trainings(); track training.id) {
-      <app-training-card
-        [training]="training"
-        [favorite]="favorites.has('training', training.id)"
-        (editClicked)="openEditTraining($event)"
-        (deleteClicked)="deleteTraining($event)"
-        (favoriteClicked)="favorites.toggle('training', $event.id)"
-      />
-    } @empty {
-      @if (!isLoading() && !loadError()) {
-        <div class="catalog-empty">
-          <h2>{{ favoritesOnly() ? 'Twoje ulubione treningi' : 'Brak pasujących treningów' }}</h2>
-          <p>
-            {{
-              favoritesOnly()
-                ? 'Zapisz interesujące Cię zajęcia, aby łatwo do nich wrócić.'
-                : 'Spróbuj innej nazwy treningu lub prowadzącego.'
-            }}
-          </p>
+      @if (isLoading()) {
+        <p class="catalog-status" role="status" aria-live="polite">Ładowanie treningów…</p>
+      }
+      @if (loadError()) {
+        <app-retry-notice class="mb-3" [message]="loadError()" (retry)="retryTrainings()" />
+      }
+      @if (schoolsError()) {
+        <app-retry-notice
+          class="mb-3"
+          message="Nie udało się pobrać nazw szkół."
+          (retry)="loadSchools()"
+        />
+      }
+      @if (managementError()) {
+        <p role="alert">
+          Nie udało się sprawdzić uprawnień do szkół. Odśwież stronę, aby spróbować ponownie.
+        </p>
+      }
+      <div [attr.aria-busy]="isLoading()">
+        @for (training of trainings(); track training.id) {
+          <app-training-card
+            [training]="training"
+            [detailParams]="detailParams()"
+            [school]="schoolFor(training.schoolId)"
+            [showManagementActions]="canManageTraining(training.schoolId)"
+            [favorite]="favorites.has('training', training.id)"
+            [favoriteReady]="favorites.loaded()"
+            (editClicked)="openEditTraining($event)"
+            (deleteClicked)="deleteTraining($event)"
+            (favoriteClicked)="toggleTrainingFavorite($event.id)"
+          />
+        } @empty {
+          @if (!isLoading() && !loadError()) {
+            <div class="catalog-empty">
+              <h2>
+                {{ favoritesOnly() ? 'Twoje ulubione treningi' : 'Brak pasujących treningów' }}
+              </h2>
+              <p>
+                {{
+                  subscribedSchoolsOnly()
+                    ? 'Nie znaleźliśmy pasujących zajęć z subskrybowanych szkół. Sprawdź wyszukiwanie lub zasubskrybuj szkołę.'
+                    : favoriteSchoolsOnly()
+                      ? 'Nie znaleźliśmy pasujących zajęć z ulubionych szkół. Sprawdź wyszukiwanie lub dodaj szkołę do ulubionych.'
+                      : favoritesOnly()
+                        ? 'Zapisz interesujące Cię zajęcia, aby łatwo do nich wrócić.'
+                        : upcomingOnly()
+                          ? 'Nie znaleźliśmy nadchodzących zajęć. Zmień wyszukiwanie lub wybierz wszystkie terminy.'
+                          : 'Spróbuj innej nazwy treningu, prowadzącego lub miejsca.'
+                }}
+              </p>
+              @if (upcomingOnly()) {
+                <button type="button" class="catalog-text-button" (click)="setUpcomingOnly(false)">
+                  Pokaż wszystkie terminy
+                </button>
+              }
+              @if (
+                searchText() || favoritesOnly() || favoriteSchoolsOnly() || subscribedSchoolsOnly()
+              ) {
+                <button type="button" class="catalog-text-button" (click)="clearFilters()">
+                  Wyczyść filtry
+                </button>
+              }
+            </div>
+          }
+        }
+      </div>
+      @if (!loadError() && page() + 1 < totalPages()) {
+        <div class="catalog-pagination">
+          <button type="button" class="catalog-more" [disabled]="isLoading()" (click)="loadMore()">
+            {{ isLoading() ? 'Ładowanie…' : 'Pokaż więcej treningów' }}
+            @if (!isLoading()) {
+              <span aria-hidden="true">↓</span>
+            }
+          </button>
         </div>
       }
-    }
+    </section>
+    <aside class="training-filter-panel" aria-label="Przydatne skróty">
+      <section class="training-shortcuts">
+        <h2>Szukasz szkoły?</h2>
+        <p>Sprawdź szkoły, trenerów i ich ofertę w Twojej okolicy.</p>
+        <a routerLink="/schools" class="training-school-link"
+          >Znajdź szkołę <span aria-hidden="true">→</span></a
+        >
+      </section>
+    </aside>
   </div>
-  @if (page() + 1 < totalPages()) {
-    <div class="catalog-pagination">
-      <button type="button" class="catalog-more" [disabled]="isLoading()" (click)="loadMore()">
-        Pokaż więcej treningów <span aria-hidden="true">↓</span>
-      </button>
-    </div>
-  }
 </section>

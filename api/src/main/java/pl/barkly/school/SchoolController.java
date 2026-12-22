@@ -32,10 +32,11 @@ class SchoolController {
     @GetMapping("/api/query/schools")
     PageResponse<SchoolResponse> search(
             @RequestParam(defaultValue = "") String query,
+            @RequestParam(defaultValue = "") String city,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "false") boolean favoritesOnly) {
-        return schoolService.search(query, page, size, favoritesOnly);
+        return schoolService.search(query, city, page, size, favoritesOnly);
     }
 
     @GetMapping("/api/my/schools")

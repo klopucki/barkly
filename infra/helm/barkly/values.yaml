@@ -7,6 +7,7 @@ api:
     pullPolicy: Never
 
   replicas: 2
+  timeZone: ""
 
   metrics:
     enabled: false

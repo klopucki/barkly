@@ -1,12 +1,11 @@
 <section class="journal-page" aria-labelledby="journal-title">
   <header class="journal-heading">
-    <p class="journal-kicker"><span aria-hidden="true">✳</span> BARKLY / WIEDZA I INSPIRACJE</p>
-    <h1 id="journal-title">Dobrze wiedzieć<span>.</span><br /><em>Jeszcze lepiej razem.</em></h1>
-    <p class="journal-intro">Historie, wiedza i pomysły od ludzi, którzy rozumieją życie z psem.</p>
+    <h1 id="journal-title">Artykuły</h1>
+    <p class="journal-intro">Porady, wiedza i inspiracje dla opiekunów psów.</p>
   </header>
 
   <div class="journal-tools">
-    <div class="journal-filters" aria-label="Filtruj artykuły">
+    <div class="journal-filters" role="group" aria-label="Filtruj artykuły">
       <button
         type="button"
         [class.is-active]="!favoritesOnly()"
@@ -26,7 +25,7 @@
         </button>
       }
     </div>
-    <label class="journal-search">
+    <div class="journal-search">
       <svg
         aria-hidden="true"
         width="18"
@@ -44,30 +43,42 @@
         placeholder="Szukaj tematu lub szkoły"
         aria-label="Szukaj artykułu"
         #searchInput
+        [value]="query()"
         (input)="search(searchInput.value)"
       />
-    </label>
+      @if (query()) {
+        <button
+          type="button"
+          class="journal-text-button"
+          aria-label="Wyczyść wyszukiwanie artykułów"
+          (click)="searchInput.focus(); search('')"
+        >
+          ✕
+        </button>
+      }
+    </div>
   </div>
 
   @if (loading()) {
     <p class="journal-status" role="status">Ładowanie artykułów…</p>
   }
   @if (error()) {
-    <div class="journal-status" role="alert">
-      <p>{{ error() }}</p>
-      <button type="button" class="journal-text-button" (click)="retry()">Spróbuj ponownie</button>
-    </div>
+    <app-retry-notice [message]="error()" (retry)="retry()" />
   }
 
   <div class="journal-list" [attr.aria-busy]="loading()">
     @for (item of filteredItems(); track item.id) {
       <article class="journal-entry">
-        @if (articleImages()[item.id]; as image) {
+        @if (articleImages()[item.id] && !failedImages().has(item.id)) {
           <a
             class="journal-image"
             [routerLink]="['/news', item.id]"
             [attr.aria-label]="'Czytaj artykuł: ' + item.title"
-            ><img [src]="image" alt="" loading="lazy"
+            ><img
+              [src]="articleImages()[item.id]"
+              alt=""
+              loading="lazy"
+              (error)="imageFailed(item.id)"
           /></a>
         } @else {
           <div class="journal-card-accent" aria-hidden="true">
@@ -78,6 +89,9 @@
           <time [attr.datetime]="item.publishedAt">{{
             item.publishedAt | date: 'dd.MM.yyyy'
           }}</time>
+          @if (item.content | readingMinutes; as minutes) {
+            <span>Około {{ minutes }} min czytania</span>
+          }
           <span class="journal-author"
             ><span class="journal-avatar" aria-hidden="true">{{
               item.authorDisplayName.slice(0, 1).toUpperCase()
@@ -88,7 +102,7 @@
         <div class="journal-story">
           <p class="journal-school">{{ item.schoolName }}</p>
           <h2>
-            <a [routerLink]="['/news', item.id]">{{ item.title }}</a>
+            <a #articleLink [routerLink]="['/news', item.id]">{{ item.title }}</a>
           </h2>
           <p class="journal-excerpt">{{ excerpt(item.content) }}</p>
           <a
@@ -99,7 +113,7 @@
             Czytaj artykuł <span aria-hidden="true">↗</span>
           </a>
         </div>
-        @if (auth.currentUser()) {
+        @if (auth.currentUser() && favorites.loaded()) {
           <button
             type="button"
             class="journal-save"
@@ -113,7 +127,7 @@
             [title]="
               favorites.has('article', item.id) ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'
             "
-            (click)="favorites.toggle('article', item.id)"
+            (click)="toggleArticleFavorite(item.id)"
           >
             <svg
               aria-hidden="true"
@@ -148,8 +162,26 @@
   </div>
   @if (page() + 1 < totalPages()) {
     <div class="journal-pagination">
-      <button type="button" class="journal-more" [disabled]="loading()" (click)="loadMore()">
-        Pokaż więcej artykułów <span aria-hidden="true">↓</span>
+      @if (appendError()) {
+        <p id="journal-more-error" role="alert" class="mb-3 text-red-700">{{ appendError() }}</p>
+      }
+      <button
+        #moreButton
+        type="button"
+        class="journal-more"
+        [attr.aria-disabled]="loading()"
+        [attr.aria-busy]="loading()"
+        [attr.aria-describedby]="appendError() ? 'journal-more-error' : null"
+        (click)="loadMore()"
+      >
+        {{
+          loading()
+            ? 'Ładowanie artykułów…'
+            : appendError()
+              ? 'Spróbuj ponownie'
+              : 'Pokaż więcej artykułów'
+        }}
+        <span aria-hidden="true">↓</span>
       </button>
     </div>
   }

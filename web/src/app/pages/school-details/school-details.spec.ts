@@ -35,30 +35,108 @@ describe('article editor', () => {
     http.verify();
   });
 
-  it('does not close the article editor when its backdrop is clicked', () => {
+  it('shows the school icon if the profile photo fails to load', () => {
     const fixture = TestBed.createComponent(SchoolDetails);
-    fixture.componentInstance.school.set({
-      id: 2,
-      name: 'School',
-      images: [],
-    } as unknown as School);
-    fixture.componentInstance.openArticleDialog();
+    fixture.detectChanges();
+    http
+      .expectOne('/api/schools/null')
+      .flush({ id: 2, name: 'School', profileImageKey: 'photo.jpg', images: [] });
+    http.expectOne('/api/schools/2/news').flush([]);
+    http.expectOne('/api/trainings').flush([]);
+    fixture.detectChanges();
+    const image = fixture.nativeElement.querySelector(
+      '.school-profile-cover img',
+    ) as HTMLImageElement;
+    expect(image).toBeTruthy();
+    image.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.school-cover-icon')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.school-profile-cover img')).toBeNull();
+  });
+
+  it('announces the selected school section', () => {
+    const fixture = TestBed.createComponent(SchoolDetails);
     fixture.detectChanges();
     http.expectOne('/api/schools/null').flush({ id: 2, name: 'School', images: [] });
     http.expectOne('/api/schools/2/news').flush([]);
     http.expectOne('/api/trainings').flush([]);
     fixture.detectChanges();
-    const backdrop = fixture.nativeElement.querySelector(
-      '[aria-label="Edytor artykułu"]',
-    ) as HTMLElement;
+    const buttons = fixture.nativeElement.querySelectorAll(
+      '.school-tabs button',
+    ) as NodeListOf<HTMLButtonElement>;
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+    buttons[1].click();
+    fixture.detectChanges();
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
+    expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('does not close the article editor when its backdrop is clicked', () => {
+    const fixture = TestBed.createComponent(SchoolDetails);
+    fixture.componentInstance.school.set({
+      id: 2,
+      name: 'School',
+      slug: 'school',
+      images: [],
+    } as unknown as School);
+    fixture.detectChanges();
+    http.expectOne('/api/schools/null').flush({ id: 2, name: 'School', images: [] });
+    http.expectOne('/api/schools/2/news').flush([]);
+    http.expectOne('/api/trainings').flush([]);
+    fixture.componentInstance.openArticleDialog();
+    fixture.detectChanges();
+    const backdrop = fixture.nativeElement.querySelector('[data-barkly-modal]') as HTMLElement;
     backdrop.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.showArticleDialog).toBe(true);
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(dialog.classList.contains('max-w-3xl')).toBe(true);
+    document.body.appendChild(fixture.nativeElement);
+    try {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.showArticleDialog).toBe(false);
+    } finally {
+      fixture.nativeElement.remove();
+    }
+  });
+
+  it('opens a hidden article for editing instead of linking to a public page', () => {
+    const fixture = TestBed.createComponent(SchoolDetails);
+    fixture.detectChanges();
+    http.expectOne('/api/schools/null').flush({ id: 2, name: 'School', images: [] });
+    http.expectOne('/api/schools/2/news').flush([]);
+    http.expectOne('/api/trainings').flush([]);
+    fixture.componentInstance.canManage.set(true);
+    fixture.componentInstance.activeTab.set('news');
+    fixture.componentInstance.news.set([
+      {
+        id: 11,
+        title: 'Szkic',
+        content: '<p>Treść</p>',
+        active: false,
+        schoolName: 'School',
+        authorDisplayName: 'Ala',
+        publishedAt: '2030-01-01',
+      } as any,
+    ]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href="/news/11"]')).toBeNull();
+    const title = fixture.nativeElement.querySelector(
+      '.school-news-card button',
+    ) as HTMLButtonElement;
+    title.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.editingArticle?.id).toBe(11);
+    expect(fixture.nativeElement.querySelector('app-modal [role="dialog"]')).toBeTruthy();
   });
 
   it('adds and removes a gallery image without deleting the asset', () => {
     const input = document.createElement('input');
-    Object.defineProperty(input, 'files', { value: [new File(['x'], 'gallery.jpg')] });
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'gallery.jpg', { type: 'image/jpeg' })],
+    });
     component.uploadGalleryImage({ target: input } as unknown as Event);
     const upload = http.expectOne('/api/schools/2/images');
     expect((upload.request.body as FormData).get('gallery')).toBe('true');
@@ -69,6 +147,32 @@ describe('article editor', () => {
     expect(remove.request.method).toBe('DELETE');
     remove.flush({ id: 2, name: 'School', images: [] });
     expect(component.school()?.images).toHaveLength(0);
+  });
+
+  it('preserves the separate school description and activities when editing', () => {
+    component.school.set({
+      id: 2,
+      name: 'School',
+      slug: 'school',
+      address: 'Warszawa',
+      krs: null,
+      description: 'O szkole',
+      activities: 'Zajęcia grupowe',
+      history: '',
+      pricing: 'Cennik',
+      images: [],
+    } as School);
+    component.canManage.set(true);
+    component.openSchoolEdit();
+    expect(component.schoolForm.description).toBe('O szkole');
+    expect(component.schoolForm.activities).toBe('Zajęcia grupowe');
+    component.schoolForm.name = 'Nowa nazwa';
+    component.saveSchool();
+    const request = http.expectOne('/api/schools/2');
+    expect(request.request.body.description).toBe('O szkole');
+    expect(request.request.body.activities).toBe('Zajęcia grupowe');
+    expect(request.request.body.pricing).toBe('Cennik');
+    request.flush(component.school());
   });
 
   it('inserts an article image at the saved cursor after the file picker removes focus', () => {
@@ -84,7 +188,9 @@ describe('article editor', () => {
     component.rememberEditorSelection();
     selection.removeAllRanges();
     const input = document.createElement('input');
-    Object.defineProperty(input, 'files', { value: [new File(['x'], 'photo.jpg')] });
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'photo.jpg', { type: 'image/jpeg' })],
+    });
     component.uploadArticleImage({ target: input } as unknown as Event);
     const upload = http.expectOne('/api/schools/2/images');
     expect((upload.request.body as FormData).get('gallery')).toBe('false');
@@ -110,7 +216,9 @@ describe('article editor', () => {
 
   it('uploads and sets a profile image for the current school', () => {
     const input = document.createElement('input');
-    Object.defineProperty(input, 'files', { value: [new File(['x'], 'photo.jpg')] });
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'photo.jpg', { type: 'image/jpeg' })],
+    });
     component.uploadProfileImage({ target: input } as unknown as Event);
     const upload = http.expectOne('/api/schools/2/images');
     expect((upload.request.body as FormData).get('gallery')).toBe('false');
@@ -143,9 +251,30 @@ describe('article editor', () => {
     save.flush({ id: 1 });
   });
 
+  it('prevents duplicate article saves and keeps the editor contents after an error', () => {
+    component.openArticleDialog();
+    component.articleTitle = 'Spacer z psem';
+    editor.innerHTML = '<p>Treść artykułu</p>';
+    component.publish();
+    component.publish();
+    component.closeArticleDialog();
+    expect(component.showArticleDialog).toBe(true);
+    const request = http.expectOne('/api/schools/2/news');
+    request.flush({}, { status: 500, statusText: 'Error' });
+    expect(component.articleSaving()).toBe(false);
+    expect(component.error).toContain('Nie udało się zapisać');
+    expect(component.articleTitle).toBe('Spacer z psem');
+    expect(component.articleContent).toContain('Treść artykułu');
+    component.publish();
+    http.expectOne('/api/schools/2/news').flush({ id: 4 });
+    expect(component.showArticleDialog).toBe(false);
+  });
+
   it('reports upload errors and permits retry', () => {
     const input = document.createElement('input');
-    Object.defineProperty(input, 'files', { value: [new File(['x'], 'x.png')] });
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'x.png', { type: 'image/png' })],
+    });
     component.uploadArticleImage({ target: input } as unknown as Event);
     http.expectOne('/api/schools/2/images').flush({}, { status: 400, statusText: 'Bad Request' });
     expect(component.articleImageLoading()).toBe(false);

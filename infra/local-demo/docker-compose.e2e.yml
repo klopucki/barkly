@@ -1,0 +1,25 @@
+# Use the barkly-e2e-isolated project, with images built by the local demo stack.
+services:
+  postgres:
+    container_name: !reset null
+    ports: !reset []
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql
+  silo:
+    ports: !reset []
+    volumes: !reset []
+    tmpfs:
+      - /data
+  api:
+    container_name: !reset null
+    image: infra-api:latest
+    ports: !reset []
+    environment:
+      BARKLY_ADMIN_EMAIL: admin@e2e.barkly.invalid
+      BARKLY_ADMIN_PASSWORD: IsolatedBarklyAdminTest!
+  web:
+    container_name: !reset null
+    image: infra-web:latest
+    ports: !override
+      - "127.0.0.1:14200:80"

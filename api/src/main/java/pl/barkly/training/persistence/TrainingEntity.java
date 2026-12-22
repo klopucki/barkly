@@ -13,6 +13,7 @@ import pl.barkly.training.exceptions.TrainingRegistrationClosedException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "training")
@@ -30,6 +31,10 @@ public class TrainingEntity {
 
     private LocalDateTime startAt;
 
+    private Integer durationMinutes;
+
+    private LocalDateTime createdAt;
+
     private Integer capacity;
 
     private String description;
@@ -43,6 +48,8 @@ public class TrainingEntity {
     private String imageKey;
 
     private LocalDateTime deletedAt;
+
+    private String seriesId;
 
     public TrainingEntity() {}
 
@@ -60,12 +67,26 @@ public class TrainingEntity {
         this.latitude = request.latitude();
         this.longitude = request.longitude();
         this.startAt = request.startAt();
+        if (request.durationMinutes() != null) this.durationMinutes = request.durationMinutes();
+        this.createdAt = LocalDateTime.now();
         this.capacity = request.capacity();
         this.trainerName = request.trainerName();
+        this.seriesId =
+                request.repeatEveryWeeks() != null && request.repeatEveryWeeks() > 0
+                        ? UUID.randomUUID().toString()
+                        : null;
+    }
+
+    public void setSeriesId(String seriesId) {
+        this.seriesId = seriesId;
     }
 
     public Long getId() {
         return id;
+    }
+
+    public String getSeriesId() {
+        return seriesId;
     }
 
     public String getTitle() {
@@ -107,6 +128,7 @@ public class TrainingEntity {
                 title,
                 trainerName,
                 startAt,
+                createdAt,
                 capacity,
                 bookedCount,
                 imageKey,
@@ -118,7 +140,9 @@ public class TrainingEntity {
                 price,
                 locationAddress,
                 latitude,
-                longitude);
+                longitude,
+                seriesId,
+                durationMinutes);
     }
 
     public String getImageKey() {
@@ -134,6 +158,8 @@ public class TrainingEntity {
                 || !java.util.Objects.equals(title, request.title())
                 || !java.util.Objects.equals(trainerName, request.trainerName())
                 || !java.util.Objects.equals(startAt, request.startAt())
+                || (request.durationMinutes() != null
+                        && !java.util.Objects.equals(durationMinutes, request.durationMinutes()))
                 || !java.util.Objects.equals(
                         description, request.description() == null ? "" : request.description())
                 || !java.util.Objects.equals(
@@ -156,6 +182,7 @@ public class TrainingEntity {
         this.title = request.title();
         this.trainerName = request.trainerName();
         this.startAt = request.startAt();
+        if (request.durationMinutes() != null) this.durationMinutes = request.durationMinutes();
         this.capacity = request.capacity();
         this.description = request.description() == null ? "" : request.description();
         this.eventKind = "TRAINING";

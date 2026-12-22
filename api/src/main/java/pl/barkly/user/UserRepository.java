@@ -14,6 +14,8 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
     Optional<UserEntity> findByEmailIgnoreCase(String email);
 
+    boolean existsByProfileImageKey(String profileImageKey);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from UserEntity u where lower(u.email) = lower(:email)")
     Optional<UserEntity> findLockedByEmail(String email);
@@ -25,6 +27,24 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
                or lower(u.displayName) like lower(concat('%', :query, '%')) escape '!'
             """)
     Page<UserEntity> search(String query, Pageable pageable);
+
+    @Query(
+            """
+            select u from UserEntity u
+            where (:role is null or u.role = :role)
+              and (:active is null or u.active = :active)
+              and (
+                lower(u.email) like lower(concat('%', :query, '%')) escape '!'
+                or lower(u.displayName) like lower(concat('%', :query, '%')) escape '!'
+              )
+            """)
+    Page<UserEntity> searchFiltered(String query, UserRole role, Boolean active, Pageable pageable);
+
+    long countByActive(boolean active);
+
+    long countByRole(UserRole role);
+
+    List<UserEntity> findAllByRoleAndActiveTrue(UserRole role);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(

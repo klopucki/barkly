@@ -1,237 +1,112 @@
 @if (!auth.sessionResolved()) {
-  <p class="home-loading" role="status">Przygotowujemy Twoje miejsce…</p>
-} @else if (auth.currentUser(); as user) {
-  <div class="home-dashboard">
-    <header class="home-welcome">
-      <div>
-        <p class="home-overline"><span class="home-dot"></span> TWOJE MIEJSCE W BARKLY</p>
-        <h1>Cześć, {{ firstName(user.displayName) }}<span>.</span></h1>
-        <p>Wszystko, co ważne dla Ciebie i Twojego psa, w jednym miejscu.</p>
-      </div>
-      <a class="home-welcome-link" routerLink="/community"
-        >Odkryj społeczność <span aria-hidden="true">↗</span></a
-      >
-    </header>
-    @if (summary()?.pendingInvitations) {
-      <a routerLink="/me" class="home-invitation"
-        ><span class="home-invitation-icon">✉</span
-        ><span
-          ><strong
-            >Masz
-            {{
-              summary()?.pendingInvitations === 1 ? 'nowe zaproszenie' : 'nowe zaproszenia'
-            }}</strong
-          ><small>Sprawdź zaproszenia do wspólnej opieki lub zarządzania szkołą.</small></span
-        ><span aria-hidden="true">→</span></a
-      >
-    }
-    <div class="home-grid">
-      <div class="home-main">
+  <p class="home-loading" role="status">Przygotowujemy Twoją społeczność…</p>
+} @else if (auth.currentUser()) {
+  <div class="community-layout">
+    <app-community #feed />
+    <aside #sidebar class="community-sidebar" aria-label="Odkrywaj zajęcia i szkoły" tabindex="-1">
+      @if (loading()) {
+        <p role="status" class="sr-only">Ładujemy informacje o koncie…</p>
+      } @else if (summaryError()) {
+        <app-retry-notice
+          message="Nie udało się pobrać informacji o koncie."
+          (retry)="sidebar.focus(); retrySummary()"
+        />
+      } @else {
+        @if (summary()?.pendingInvitations) {
+          <a class="community-sidebar-invitation" routerLink="/me">
+            Zaproszenia do współpracy ({{ summary()?.pendingInvitations }}) →
+          </a>
+        }
         @if (summary()?.managesSchools) {
-          <section class="home-section" aria-labelledby="school-section">
-            <div class="home-section-heading">
-              <div>
-                <p class="home-overline">DLA TWOJEJ SZKOŁY</p>
-                <h2 id="school-section">Nadchodzące treningi</h2>
-              </div>
-              <a routerLink="/my-school">Zarządzaj szkołą <span aria-hidden="true">↗</span></a>
-            </div>
-            @if (loading()) {
-              <p class="home-state" role="status">Ładujemy treningi…</p>
-            } @else if (summaryError()) {
-              <div class="home-state" role="alert">
-                Nie udało się pobrać treningów.
-                <button type="button" (click)="retry()">Spróbuj ponownie</button>
-              </div>
-            } @else if (summary()?.schoolTrainings?.length) {
-              <div class="home-training-list">
-                @for (training of summary()!.schoolTrainings; track training.trainingId) {
-                  <a class="home-training" [routerLink]="['/trainings', training.trainingId]"
-                    ><span class="home-date"
-                      ><strong>{{ training.startAt | date: 'dd' }}</strong
-                      ><small>{{ training.startAt | date: 'MM' }}</small></span
-                    ><span class="home-training-info"
-                      ><small
-                        >{{ training.schoolName }} · {{ training.startAt | date: 'HH:mm' }}</small
-                      ><strong>{{ training.title }}</strong
-                      ><span
-                        >{{ training.bookedCount }}
-                        {{ training.bookedCount === 1 ? 'zapisany pies' : 'zapisanych psów' }}
-                        @if (training.capacity !== null) {
-                          / {{ training.capacity }} miejsc
-                        }
-                      </span></span
-                    ><span class="home-arrow" aria-hidden="true">↗</span></a
-                  >
-                }
-              </div>
-            } @else {
-              <div class="home-state">
-                <strong>Tu pojawią się treningi Twojej szkoły.</strong>
-                <p>Kiedy zaplanujesz kolejne zajęcia, zobaczysz je razem z liczbą zapisów.</p>
-                <a routerLink="/my-school">Przejdź do szkoły →</a>
-              </div>
-            }
-          </section>
-          @if (summary()?.recentRegistrations?.length) {
-            <section class="home-section" aria-labelledby="recent-section">
-              <div class="home-section-heading">
-                <div>
-                  <p class="home-overline">OSTATNIA AKTYWNOŚĆ</p>
-                  <h2 id="recent-section">Nowe zapisy</h2>
-                </div>
-              </div>
-              <div class="home-activity">
-                @for (registration of summary()!.recentRegistrations; track $index) {
-                  <a [routerLink]="['/trainings', registration.trainingId]"
-                    ><span class="home-activity-avatar">✳</span
-                    ><span
-                      ><strong>{{ registration.ownerName }} i {{ registration.dogName }}</strong
-                      ><small
-                        >{{ registration.trainingTitle }} · {{ registration.schoolName }}</small
-                      ></span
-                    ><time>{{ registration.createdAt | date: 'dd.MM' }}</time></a
-                  >
-                }
-              </div>
-            </section>
+          <a class="community-sidebar-school-link" routerLink="/school-dashboard">
+            Przejdź do swojej szkoły →
+          </a>
+        }
+      }
+      <section class="community-discover mobile-discover">
+        <h2>Odkrywaj aktywności i szkoły</h2>
+        <a routerLink="/trainings"><app-icon name="activity" /> Zajęcia dla psów <span>→</span></a>
+        <a routerLink="/schools"><app-icon name="school" /> Szkoły i trenerzy <span>→</span></a>
+        <a routerLink="/me/subscriptions"><app-icon name="bell" /> Subskrypcje <span>→</span></a>
+      </section>
+      <section class="community-upcoming-events">
+        <header>
+          <h2 #upcomingHeading tabindex="-1">Nadchodzące wydarzenia</h2>
+          <a routerLink="/trainings">Wszystkie →</a>
+        </header>
+        @if (upcomingLoading()) {
+          <p role="status">Ładujemy najbliższe zajęcia…</p>
+        } @else if (upcomingError()) {
+          <app-retry-notice
+            message="Nie udało się pobrać zajęć."
+            (retry)="upcomingHeading.focus(); retryUpcoming()"
+          />
+        } @else {
+          @for (training of upcomingTrainings(); track training.id) {
+            <a class="sidebar-training" [routerLink]="['/trainings', training.id]">
+              <time [attr.datetime]="training.startAt">
+                <small>{{ training.startAt | date: 'EEE' }}</small>
+                <strong>{{ training.startAt | date: 'd' }}</strong>
+                <small>{{ training.startAt | date: 'MMM' }}</small>
+              </time>
+              <span>
+                <strong>{{ training.title }}</strong>
+                <small>{{ training.locationAddress || training.trainerName }}</small>
+                <small>{{ training.startAt | date: 'HH:mm' }} · {{ training.trainerName }}</small>
+              </span>
+              <span class="sidebar-training-arrow" aria-hidden="true">↗</span>
+            </a>
+          } @empty {
+            <p>Nie ma jeszcze nadchodzących wydarzeń.</p>
+            <a routerLink="/schools">Poznaj szkoły i trenerów →</a>
           }
         }
-        <section class="home-section" aria-labelledby="my-training-section">
-          <div class="home-section-heading">
-            <div>
-              <p class="home-overline">WASZ WSPÓLNY CZAS</p>
-              <h2 id="my-training-section">Twoje najbliższe treningi</h2>
-            </div>
-            <a routerLink="/me/calendar">Kalendarz <span aria-hidden="true">↗</span></a>
-          </div>
-          @if (loading()) {
-            <p class="home-state" role="status">Ładujemy Twoje treningi…</p>
-          } @else if (summaryError()) {
-            <div class="home-state" role="alert">
-              Nie udało się pobrać Twoich treningów.
-              <button type="button" (click)="retry()">Spróbuj ponownie</button>
-            </div>
-          } @else if (summary()?.personalBookings?.length) {
-            <div class="home-training-list">
-              @for (booking of summary()!.personalBookings; track booking.bookingId) {
-                <a class="home-training" [routerLink]="['/trainings', booking.trainingId]"
-                  ><span class="home-date home-date-peach"
-                    ><strong>{{ booking.startAt | date: 'dd' }}</strong
-                    ><small>{{ booking.startAt | date: 'MM' }}</small></span
-                  ><span class="home-training-info"
-                    ><small>{{ booking.startAt | date: 'dd.MM.yyyy, HH:mm' }}</small
-                    ><strong>{{ booking.trainingTitle }}</strong
-                    ><span>Razem z {{ booking.dogName }}</span></span
-                  ><span class="home-arrow" aria-hidden="true">↗</span></a
-                >
+      </section>
+      <section class="community-recent-articles">
+        <header>
+          <h2>Ostatnie artykuły</h2>
+          <a routerLink="/news">Wszystkie →</a>
+        </header>
+        @if (feed.articleFeedLoading()) {
+          <p role="status">Ładujemy artykuły…</p>
+        } @else if (feed.articleFeedError() && !feed.articles().length) {
+          <app-retry-notice
+            message="Nie udało się pobrać artykułów."
+            (retry)="feed.retryArticles()"
+          />
+        } @else {
+          @for (article of feed.articles().slice(0, 4); track article.id) {
+            <a class="sidebar-article" [routerLink]="['/news', article.id]">
+              @if (feed.articleImage(article); as src) {
+                @if (!feed.failedArticleImages().has(article.id)) {
+                  <img
+                    [src]="src"
+                    alt=""
+                    loading="lazy"
+                    (error)="feed.articleImageFailed(article.id)"
+                  />
+                } @else {
+                  <app-icon name="article" />
+                }
+              } @else {
+                <app-icon name="article" />
               }
-            </div>
-          } @else {
-            <div class="home-empty">
-              <div class="home-empty-mark">✳</div>
-              <div>
-                <strong>Przygoda zaczyna się od pierwszego kroku.</strong>
-                <p>Nie macie jeszcze zaplanowanych treningów. Znajdźcie coś dla siebie.</p>
-                <a routerLink="/trainings">Odkryj treningi <span aria-hidden="true">→</span></a>
-              </div>
-            </div>
+              <span
+                ><strong>{{ article.title }}</strong
+                ><small
+                  >{{ article.schoolName }} · {{ article.publishedAt | date: 'dd.MM' }}</small
+                ></span
+              >
+            </a>
+          } @empty {
+            <p>Nie ma jeszcze artykułów.</p>
           }
-        </section>
-        <section class="home-section home-inspiration" aria-labelledby="inspiration-section">
-          <div class="home-section-heading">
-            <div>
-              <p class="home-overline">DOBRZE WIEDZIEĆ</p>
-              <h2 id="inspiration-section">Chwila inspiracji</h2>
-            </div>
-            <a routerLink="/news">Wszystkie artykuły <span aria-hidden="true">↗</span></a>
-          </div>
-          @if (articlesLoading()) {
-            <p class="home-state" role="status">Ładujemy artykuły…</p>
-          } @else if (articlesError()) {
-            <p class="home-state" role="alert">
-              Nie udało się pobrać artykułów.
-              <button type="button" (click)="retry()">Spróbuj ponownie</button>
-            </p>
-          } @else if (articles().length) {
-            <div class="home-articles">
-              @for (article of articles(); track article.id) {
-                <a [routerLink]="['/news', article.id]"
-                  ><small>{{ article.schoolName }}</small
-                  ><strong>{{ article.title }}</strong
-                  ><span
-                    >{{ article.authorDisplayName }} ·
-                    {{ article.publishedAt | date: 'dd.MM.yyyy' }}</span
-                  ></a
-                >
-              }
-            </div>
-          } @else {
-            <p class="home-state">Nowe artykuły pojawią się tutaj.</p>
-          }
-        </section>
-      </div>
-      <aside class="home-side">
-        <section class="home-side-card" aria-labelledby="dogs-section">
-          <div class="home-side-heading">
-            <div>
-              <p class="home-overline">NAJLEPSZA EKIPA</p>
-              <h2 id="dogs-section">Twoje psy <span>✳</span></h2>
-            </div>
-            <a routerLink="/my-dogs" aria-label="Zarządzaj psami">↗</a>
-          </div>
-          @if (dogsLoading()) {
-            <p class="home-side-empty" role="status">Ładujemy profile…</p>
-          } @else if (dogsError()) {
-            <p class="home-side-empty" role="alert">
-              Nie udało się pobrać psów. <button type="button" (click)="retry()">Ponów</button>
-            </p>
-          } @else if (dogs().length) {
-            <div class="home-dogs">
-              @for (dog of dogs(); track dog.id) {
-                <a routerLink="/my-dogs"
-                  ><span class="home-dog-avatar">
-                    @if (dog.images.length) {
-                      <img [src]="dogImageUrl(dog.images[0].id)" [alt]="dog.name" loading="lazy" />
-                    } @else {
-                      <svg
-                        aria-hidden="true"
-                        width="22"
-                        height="22"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                      >
-                        <circle cx="6" cy="8" r="2" />
-                        <circle cx="11" cy="5" r="2" />
-                        <circle cx="16" cy="6" r="2" />
-                        <circle cx="20" cy="10" r="2" />
-                        <path
-                          d="M7 15c1-2 2.5-4 5-4s4 2 5 4c1 2 .5 4-1.5 4-1.2 0-2.2-.7-3.5-.7s-2.3.7-3.5.7C6.5 19 6 17 7 15Z"
-                        />
-                      </svg>
-                    }</span
-                  ><span
-                    ><strong>{{ dog.name }}</strong
-                    ><small>{{ dog.breed || 'Twój psi przyjaciel' }}</small></span
-                  ><span aria-hidden="true">→</span></a
-                >
-              }
-            </div>
-          } @else {
-            <p class="home-side-empty">Dodaj profil psa, by mieć wszystko pod łapą.</p>
-            <a class="home-side-action" routerLink="/my-dogs">+ Dodaj psa</a>
-          }
-        </section>
-        <section class="home-community-card">
-          <p class="home-overline">LEPIEJ RAZEM</p>
-          <div class="home-community-art" aria-hidden="true">✳ <span>♥</span> ✳</div>
-          <h2>Psie sprawy?<br />Pogadajmy.</h2>
-          <p>Historie, pytania i małe sukcesy. Tu znajdziesz ludzi, którzy rozumieją.</p>
-          <a routerLink="/community">Dołącz do rozmowy <span aria-hidden="true">↗</span></a>
-        </section>
-      </aside>
-    </div>
+        }
+      </section>
+    </aside>
   </div>
+} @else if (isCommunityRoute) {
+  <app-community />
 } @else {
   <app-guest-home />
 }

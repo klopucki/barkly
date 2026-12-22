@@ -50,10 +50,10 @@ describe('TrainingForm', () => {
     Assertions.priceCleared(fixture, mode);
   });
 
-  it('disables exams and prefills the trainer', () => {
+  it('creates a training and prefills the trainer', () => {
     const fixture = Fixtures.emptyForm();
     fixture.fixture.detectChanges();
-    Assertions.examDisabledAndTrainerPrefilled(fixture);
+    Assertions.trainingAndTrainerPrefilled(fixture);
   });
 
   it('preserves price and description when editing', () => {
@@ -66,6 +66,88 @@ describe('TrainingForm', () => {
     const fixture = Fixtures.validForm();
     fixture.component.submit();
     Assertions.submittedWithoutDictionaries(fixture);
+  });
+
+  it('submits each repeating occurrence as its own schedule entry', () => {
+    const fixture = Fixtures.validForm();
+    fixture.component.form.controls.repeatEveryWeeks.setValue(2);
+    fixture.component.form.controls.repeatCount.setValue(6);
+
+    fixture.component.submit();
+
+    expect(fixture.submitted).toHaveBeenCalledWith({
+      training: expect.objectContaining({ repeatEveryWeeks: 2, repeatCount: 6 }),
+      image: null,
+    });
+  });
+
+  it('repeats monthly on the selected day or the last day of a shorter month', () => {
+    const fixture = Fixtures.validForm();
+    fixture.component.form.controls.startAt.setValue('2099-01-31T10:00');
+    fixture.component.form.controls.repeatEveryWeeks.setValue(-2);
+    fixture.component.form.controls.repeatCount.setValue(3);
+    fixture.component.submit();
+    expect(fixture.submitted).toHaveBeenCalledWith({
+      training: expect.objectContaining({
+        repeatEveryWeeks: 0,
+        repeatCount: 1,
+        additionalStarts: ['2099-02-28T10:00', '2099-03-31T10:00'],
+      }),
+      image: null,
+    });
+  });
+
+  it('repeats on selected weekdays until the inclusive end date', () => {
+    const fixture = Fixtures.validForm();
+    fixture.component.form.controls.startAt.setValue('2099-01-05T10:00');
+    fixture.component.form.controls.repeatEveryWeeks.setValue(-3);
+    fixture.component.toggleWeekday(0);
+    fixture.component.toggleWeekday(2);
+    fixture.component.changeRepeatEnd('date');
+    fixture.component.repeatUntil = '2099-01-12';
+    fixture.component.submit();
+    expect(fixture.submitted).toHaveBeenCalledWith({
+      training: expect.objectContaining({
+        additionalStarts: ['2099-01-07T10:00', '2099-01-12T10:00'],
+      }),
+      image: null,
+    });
+  });
+
+  it('submits one occurrence when repetition is disabled', () => {
+    const fixture = Fixtures.validForm();
+
+    fixture.component.submit();
+
+    expect(fixture.submitted).toHaveBeenCalledWith({
+      training: expect.objectContaining({ repeatEveryWeeks: 0, repeatCount: 1 }),
+      image: null,
+    });
+  });
+
+  it.each([1, 1.5, 53])('rejects invalid repeating occurrence count %s', (repeatCount) => {
+    const fixture = Fixtures.validForm();
+    fixture.component.form.controls.repeatEveryWeeks.setValue(2);
+    fixture.component.form.controls.repeatCount.setValue(repeatCount);
+
+    fixture.component.submit();
+
+    expect(fixture.submitted).not.toHaveBeenCalled();
+    expect(fixture.component.form.controls.repeatCount.invalid).toBe(true);
+  });
+
+  it('ignores the occurrence count when repetition is turned off', () => {
+    const fixture = Fixtures.validForm();
+    fixture.component.form.controls.repeatEveryWeeks.setValue(2);
+    fixture.component.form.controls.repeatCount.setValue(1.5);
+    fixture.component.form.controls.repeatEveryWeeks.setValue(0);
+
+    fixture.component.submit();
+
+    expect(fixture.submitted).toHaveBeenCalledWith({
+      training: expect.objectContaining({ repeatEveryWeeks: 0, repeatCount: 1 }),
+      image: null,
+    });
   });
 
   it('allows omitting description, image and capacity', () => {

@@ -12,6 +12,10 @@ export interface TrainingCreatePayload {
   trainerName: string;
   startAt: string;
   capacity: number | null;
+  repeatEveryWeeks?: number;
+  repeatCount?: number;
+  additionalStarts?: string[];
+  durationMinutes?: number | null;
 }
 
 export interface Training {
@@ -27,11 +31,14 @@ export interface Training {
   title: string;
   trainerName: string;
   startAt: string;
+  createdAt?: string;
+  durationMinutes?: number | null;
   capacity: number | null;
   bookedCount: number;
   imageKey: string | null;
   pawCount: number;
   pawedByCurrentUser: boolean;
+  seriesId?: string | null;
 }
 
 export function trainingImageUrl(imageKey: string): string {

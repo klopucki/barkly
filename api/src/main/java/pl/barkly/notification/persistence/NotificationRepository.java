@@ -68,9 +68,27 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
             value =
                     """
                     INSERT INTO notification(user_id, training_id, event_key, type, message, link, created_at)
+                    VALUES (:userId, :trainingId, :eventKey, :type, :message, :link, :createdAt)
+                    ON CONFLICT (user_id, event_key) DO NOTHING
+                    """,
+            nativeQuery = true)
+    void insertBookingDecision(
+            Long userId,
+            Long trainingId,
+            String eventKey,
+            String type,
+            String message,
+            String link,
+            LocalDateTime createdAt);
+
+    @Modifying
+    @Query(
+            value =
+                    """
+                    INSERT INTO notification(user_id, training_id, event_key, type, message, link, created_at)
                     SELECT DISTINCT b.user_id, b.training_id, :eventKey, :type, :message, :link, CAST(:createdAt AS timestamp)
                     FROM booking b
-                    WHERE b.training_id = :trainingId AND b.deleted_at IS NULL AND b.user_id IS NOT NULL
+                    WHERE b.training_id = :trainingId AND b.deleted_at IS NULL AND b.status <> 'DECLINED' AND b.user_id IS NOT NULL
                     ON CONFLICT (user_id, event_key) DO NOTHING
                     """,
             nativeQuery = true)
@@ -92,7 +110,7 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
                         to_char(t.start_at, 'DD.MM.YYYY HH24:MI') || '.', '/trainings/' || t.id, CAST(:now AS timestamp)
                     FROM booking b JOIN training t ON t.id = b.training_id
                     LEFT JOIN notification_preference p ON p.user_id = b.user_id
-                    WHERE b.deleted_at IS NULL AND t.deleted_at IS NULL AND b.user_id IS NOT NULL
+                    WHERE b.deleted_at IS NULL AND b.status <> 'DECLINED' AND t.deleted_at IS NULL AND b.user_id IS NOT NULL
                       AND t.start_at > :now AND t.start_at <= :remindBefore AND COALESCE(p.reminders_enabled, TRUE)
                     ON CONFLICT (user_id, event_key) DO NOTHING
                     """,

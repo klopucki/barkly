@@ -40,6 +40,13 @@ export interface DogPost {
   mine: boolean;
 }
 
+export interface DogPostFeedPage {
+  items: DogPost[];
+  page: number;
+  size: number;
+  hasMore: boolean;
+}
+
 export type PostReactionType = 'HEART' | 'THUMBS_UP' | 'PAW';
 
 export interface PostReactionSummary {

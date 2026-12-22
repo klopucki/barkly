@@ -19,6 +19,10 @@ vi.mock('maplibre-gl', () => ({
     }
   },
   Marker: class {
+    remove() {
+      mapState.calls.push('remove');
+      return this;
+    }
     setLngLat(coords: unknown) {
       mapState.calls.push('setLngLat');
       mapState.coordinates = coords;
@@ -50,5 +54,18 @@ describe('training location map', () => {
     await waitForMapReady(() => !!mapState.handlers['click']);
     mapState.handlers['click']({ lngLat: { wrap: () => ({ lat: 52.23, lng: 21.01 }) } });
     markerWasPlacedInOrder(mapState.calls, mapState.coordinates, fixture.selected);
+  });
+
+  it('updates and removes the marker when the selected location changes', async () => {
+    const { fixture } = await locationMapFixture();
+    await waitForMapReady(() => !!mapState.handlers['click']);
+    fixture.componentRef.setInput('latitude', 52.23);
+    fixture.componentRef.setInput('longitude', 21.01);
+    fixture.detectChanges();
+    expect(mapState.coordinates).toEqual([21.01, 52.23]);
+    fixture.componentRef.setInput('latitude', null);
+    fixture.componentRef.setInput('longitude', null);
+    fixture.detectChanges();
+    expect(mapState.calls).toContain('remove');
   });
 });

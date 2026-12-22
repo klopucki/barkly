@@ -27,6 +27,8 @@ out/
 # Java
 # =========================================================
 *.class
+__pycache__/
+*.pyc
 hs_err_pid*
 replay_pid*
 
@@ -37,6 +39,8 @@ node_modules/
 .angular/
 dist/
 coverage/
+web/test-results/
+web/playwright-report/
 
 npm-debug.log*
 yarn-debug.log*

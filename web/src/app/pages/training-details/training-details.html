@@ -1,224 +1,647 @@
 @if (training()) {
-  <section class="training-detail-hero barkly-card overflow-hidden">
-    <div class="training-detail-main min-w-0 flex-1">
-      <p class="barkly-eyebrow">Trening</p>
-      <h1>{{ training()!.title }}</h1>
-      <p class="training-detail-trainer">
-        Prowadzi <strong>{{ training()!.trainerName }}</strong>
-      </p>
-      <p class="mt-4 text-xl font-semibold text-emerald-900">
-        {{ trainingPriceLabel(training()!) }}
-      </p>
-      <div class="training-detail-facts">
-        <span>◷ {{ training()!.startAt | date: 'EEEE, dd MMMM · HH:mm' }}</span>
-        <span
-          >◉ {{ training()!.bookedCount }} zapisanych
+  @if (trainingError()) {
+    <p role="alert" class="mb-4 rounded-xl bg-red-50 p-4 text-red-700">
+      Nie udało się odświeżyć danych treningu. Wyświetlane informacje mogą być nieaktualne.
+      <button type="button" class="font-semibold underline" (click)="loadTraining()">
+        Spróbuj ponownie
+      </button>
+    </p>
+  }
+  @if (schoolCalendarReturnParams; as params) {
+    <a routerLink="/school-dashboard" [queryParams]="params" class="training-detail-back"
+      >← Wróć do kalendarza szkoły</a
+    >
+  } @else if (calendarReturnParams; as params) {
+    <a routerLink="/me/calendar" [queryParams]="params" class="training-detail-back">
+      ← Wróć do kalendarza
+    </a>
+  } @else {
+    <a routerLink="/trainings" [queryParams]="catalogReturnParams" class="training-detail-back">
+      ← Wróć do zajęć i szkół
+    </a>
+  }
+  <div class="training-detail-layout">
+    <div class="training-detail-content">
+      <section class="training-detail-hero barkly-card overflow-hidden">
+        <div class="training-detail-main min-w-0 flex-1">
+          <p class="barkly-eyebrow">Trening</p>
+          <h1>{{ training()!.title }}</h1>
+          @if (training()!.seriesId) {
+            <p
+              class="mt-2 inline-flex rounded-full bg-[#f0edf7] px-3 py-1 text-sm font-medium text-[#51477f]"
+            >
+              Termin z cyklu
+            </p>
+          }
+          <p class="training-detail-trainer">
+            Prowadzi <strong>{{ training()!.trainerName }}</strong>
+          </p>
+          @if (organizer(); as school) {
+            <p>
+              Szkoła:
+              <a class="text-[#51477f]" [routerLink]="['/schools', school.slug]">{{
+                school.name
+              }}</a>
+            </p>
+          } @else if (organizerError()) {
+            <p role="alert">
+              Nie udało się pobrać informacji o szkole.
+              <button
+                type="button"
+                class="text-[#51477f]"
+                (click)="loadOrganizer(training()!.schoolId)"
+              >
+                Spróbuj ponownie
+              </button>
+            </p>
+          }
+          <p class="mt-4 text-xl font-semibold text-[#51477f]">
+            {{ trainingPriceLabel(training()!) }}
+          </p>
+          <div class="training-detail-facts">
+            <span
+              ><app-icon name="calendar" /> {{ training()!.startAt | date: 'EEEE, d MMMM · HH:mm' }}
+              @if (training()!.durationMinutes; as minutes) {
+                · {{ minutes }} min
+              }
+            </span>
+            <span
+              ><app-icon name="people" /> {{ training()!.bookedCount }}
+              {{ bookingCountLabel(training()!.bookedCount) }}
+              @if (training()!.capacity !== null) {
+                / {{ training()!.capacity }} miejsc
+              }
+            </span>
+          </div>
+          @if (isPast()) {
+            <p
+              class="mt-4 inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-600"
+            >
+              ✓ Ten trening już się odbył
+            </p>
+          }
+          <div class="training-detail-actions">
+            <button
+              type="button"
+              class="mt-3 min-h-11 rounded-full px-3 py-1 text-sm hover:bg-sky-100"
+              [class.bg-sky-200]="training()!.pawedByCurrentUser"
+              [disabled]="!auth.currentUser() || pawSaving()"
+              [attr.aria-pressed]="training()!.pawedByCurrentUser"
+              (click)="togglePaw()"
+            >
+              <app-icon name="paw" /> {{ training()!.pawCount }}
+              {{ training()!.pawCount === 1 ? 'osoba lubi ten trening' : 'osób lubi ten trening' }}
+            </button>
+            @if (auth.currentUser() && favorites.loaded()) {
+              <button
+                type="button"
+                class="barkly-button-secondary mt-3 ml-2"
+                [attr.aria-pressed]="favorites.has('training', training()!.id)"
+                (click)="favorites.toggle('training', training()!.id)"
+              >
+                {{
+                  favorites.has('training', training()!.id)
+                    ? 'Usuń z ulubionych'
+                    : 'Zapisz w ulubionych'
+                }}
+              </button>
+            }
+            <button
+              type="button"
+              class="barkly-button-secondary mt-3 ml-2"
+              (click)="shareTraining()"
+            >
+              Udostępnij
+            </button>
+          </div>
+          @if (shareMessage()) {
+            <p role="status" class="mt-2 text-sm text-slate-600">{{ shareMessage() }}</p>
+          }
+          @if (actionError()) {
+            <p role="alert" class="mt-2 text-red-700">{{ actionError() }}</p>
+          }
+          @if (managementError()) {
+            <p role="alert" class="mt-2 text-red-700">
+              Nie udało się sprawdzić uprawnień do treningu.
+              <button type="button" class="text-[#51477f]" (click)="loadTraining()">
+                Spróbuj ponownie
+              </button>
+            </p>
+          }
+        </div>
+
+        @if (training()!.imageKey && !imageFailed()) {
+          <button
+            type="button"
+            class="training-detail-image"
+            aria-label="Powiększ zdjęcie treningu"
+            (click)="enlargedImage.set(trainingImageUrl(training()!.imageKey!))"
+          >
+            <img
+              class="h-full w-full object-cover"
+              [src]="trainingImageUrl(training()!.imageKey!)"
+              [alt]="'Trening: ' + training()!.title"
+              (error)="imageFailed.set(true)"
+            />
+          </button>
+        } @else if (training()!.imageKey && imageFailed()) {
+          <div
+            role="alert"
+            class="training-detail-image flex items-center justify-center bg-[#f7f6fb] p-6 text-center text-sm text-slate-700"
+          >
+            <p>
+              Nie udało się wczytać zdjęcia.
+              <button
+                type="button"
+                class="font-semibold text-[#51477f] underline"
+                (click)="imageFailed.set(false)"
+              >
+                Spróbuj ponownie
+              </button>
+            </p>
+          </div>
+        }
+      </section>
+      @if (canManage()) {
+        <section class="training-management">
+          <h2>Zarządzaj zajęciami</h2>
+          <label
+            class="barkly-button-secondary mt-5 mr-2 cursor-pointer focus-within:ring-2 focus-within:ring-[#a69acb]"
+          >
+            <app-icon name="image" />
+            {{ training()!.imageKey ? 'Zmień zdjęcie' : 'Dodaj zdjęcie' }}
+            <input
+              class="sr-only"
+              type="file"
+              accept="image/jpeg,image/png"
+              [disabled]="imageUploading()"
+              (change)="uploadImage($event)"
+            />
+          </label>
+          <label
+            class="barkly-button-secondary mt-5 cursor-pointer focus-within:ring-2 focus-within:ring-[#a69acb]"
+            ><app-icon name="image" /> Zrób zdjęcie<input
+              class="sr-only"
+              type="file"
+              accept="image/jpeg,image/png"
+              capture="environment"
+              [disabled]="imageUploading()"
+              (change)="uploadImage($event)"
+          /></label>
+          @if (imageUploading()) {
+            <p role="status" class="mt-2 text-sm text-slate-600">Przesyłanie zdjęcia…</p>
+          }
+          <p class="mt-2 text-sm text-slate-500">
+            JPG lub PNG · maks. 10 MB · minimum 640 × 480 px. Zdjęcie zostanie automatycznie
+            zoptymalizowane.
+          </p>
+          @if (imageUploadError()) {
+            <p class="mt-2 text-sm text-red-600">{{ imageUploadError() }}</p>
+          }
+          <button
+            type="button"
+            class="barkly-button-secondary mt-2 w-full sm:ml-2 sm:mt-5 sm:w-auto"
+            (click)="openEditModal()"
+          >
+            Edytuj trening
+          </button>
+          <button
+            type="button"
+            class="mt-2 w-full rounded-full border border-red-300 px-5 py-3 font-semibold text-red-800 hover:bg-red-50 sm:ml-2 sm:mt-5 sm:w-auto"
+            (click)="openDeleteTraining()"
+          >
+            Odwołaj trening
+          </button>
+        </section>
+      }
+      <app-image-lightbox
+        [src]="enlargedImage()"
+        [alt]="training()!.title"
+        (closed)="enlargedImage.set(null)"
+      />
+
+      @if (training()!.description) {
+        <section class="barkly-card mt-6 p-6">
+          <h2 class="mb-3 text-xl font-semibold">O treningu</h2>
+          <p class="whitespace-pre-wrap break-words text-slate-700">
+            {{ training()!.description }}
+          </p>
+        </section>
+      }
+
+      @if (
+        training()!.locationAddress ||
+        (training()!.latitude != null && training()!.longitude != null)
+      ) {
+        <section class="barkly-card mt-6 p-6">
+          <h2 class="mb-3 text-xl font-semibold">Miejsce treningu</h2>
+          @if (training()!.locationAddress) {
+            <p class="mb-4 whitespace-pre-wrap">{{ training()!.locationAddress }}</p>
+          }
+          @if (training()!.latitude != null && training()!.longitude != null) {
+            <app-location-map
+              [latitude]="training()!.latitude!"
+              [longitude]="training()!.longitude!"
+            />
+            <a
+              class="mt-3 inline-block font-medium text-[#51477f] underline"
+              [href]="
+                'https://www.openstreetmap.org/?mlat=' +
+                training()!.latitude +
+                '&mlon=' +
+                training()!.longitude +
+                '#map=16/' +
+                training()!.latitude +
+                '/' +
+                training()!.longitude
+              "
+              target="_blank"
+              rel="noopener noreferrer"
+              >Otwórz w OpenStreetMap ↗</a
+            >
+          }
+        </section>
+      }
+
+      @if (isEditModalOpen()) {
+        <app-modal
+          title="Edytuj trening"
+          [closeDisabled]="trainingSaving()"
+          (closed)="closeEditModal()"
+        >
+          @if (training()!.seriesId) {
+            <label class="mb-4 block rounded-xl border border-[#ddd7ed] bg-[#f7f5fb] p-3 text-sm">
+              <span class="mb-1 block font-semibold">Zakres zmian</span>
+              <select
+                class="w-full rounded-lg border p-3"
+                [value]="editWholeSeries() ? 'all' : editSeriesAllFuture()"
+                (change)="
+                  editSeriesAllFuture.set($any($event.target).value === 'true');
+                  editWholeSeries.set($any($event.target).value === 'all')
+                "
+              >
+                <option value="false">Tylko ten termin</option>
+                <option value="true">Ten i kolejne terminy z cyklu</option>
+                <option value="all">Wszystkie nadchodzące terminy z cyklu</option>
+              </select>
+              <span class="mt-2 block text-slate-600"
+                >Przy zmianie daty kolejne terminy zachowają dotychczasowe odstępy. Zdjęcie zmienia
+                się tylko dla bieżącego terminu.</span
+              >
+            </label>
+          }
+          <app-training-form
+            [training]="training()"
+            [saving]="trainingSaving()"
+            [saveError]="imageUploadError()"
+            (trainingSubmitted)="updateTraining($event)"
+            (cancelled)="closeEditModal()"
+          />
+        </app-modal>
+      }
+      @if (deleteTrainingOpen()) {
+        <app-modal
+          title="Odwołaj trening"
+          [closeDisabled]="deletingTraining()"
+          (closed)="deleteTrainingOpen.set(false)"
+        >
+          <p class="text-slate-700">
+            Odwołać „{{ training()!.title }}”? Uczestnicy otrzymają powiadomienie, a zapisy zostaną
+            anulowane.
+          </p>
+          @if (training()!.seriesId) {
+            <label class="mt-4 block text-sm">
+              <span class="mb-1 block font-semibold">Zakres odwołania</span>
+              <select
+                class="w-full rounded-lg border p-3"
+                [value]="deleteWholeSeries() ? 'all' : deleteSeriesAllFuture()"
+                (change)="
+                  deleteSeriesAllFuture.set($any($event.target).value === 'true');
+                  deleteWholeSeries.set($any($event.target).value === 'all')
+                "
+              >
+                <option value="false">Tylko ten termin</option>
+                <option value="true">Ten i kolejne terminy z cyklu</option>
+                <option value="all">Wszystkie nadchodzące terminy z cyklu</option>
+              </select>
+            </label>
+          }
+          <label class="mt-4 block text-sm font-medium">
+            Wiadomość dla zapisanych uczestników (opcjonalnie)
+            <textarea
+              class="barkly-input mt-2 w-full"
+              rows="3"
+              maxlength="1000"
+              [value]="cancellationMessage()"
+              [disabled]="deletingTraining()"
+              (input)="cancellationMessage.set($any($event.target).value)"
+              placeholder="Np. Zajęcia odwołane z powodu pogody."
+            ></textarea>
+          </label>
+          <p class="mt-1 text-xs text-slate-600">
+            Wiadomość zostanie dołączona do powiadomienia o odwołaniu.
+          </p>
+          @if (deleteTrainingError()) {
+            <p role="alert" class="mt-3 text-sm text-red-700">{{ deleteTrainingError() }}</p>
+          }
+          <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              class="barkly-button-secondary"
+              [disabled]="deletingTraining()"
+              (click)="deleteTrainingOpen.set(false)"
+            >
+              Wróć
+            </button>
+            <button
+              type="button"
+              class="rounded-full bg-red-700 px-5 py-3 font-semibold text-white disabled:opacity-50"
+              [disabled]="deletingTraining()"
+              (click)="confirmDeleteTraining()"
+            >
+              {{ deletingTraining() ? 'Odwoływanie…' : 'Odwołaj' }}
+            </button>
+          </div>
+        </app-modal>
+      }
+    </div>
+    <aside
+      class="training-reservation barkly-card"
+      [class.is-past]="isPast()"
+      aria-label="Zapisy na trening"
+    >
+      <p class="barkly-eyebrow">Zajęcia w Barkly</p>
+      <h2>Zarezerwuj miejsce</h2>
+      @if (bookingSuccess()) {
+        <div
+          role="status"
+          class="mt-4 rounded-xl border border-[#d9e3f3] bg-[#f7f6fb] px-3 py-3 text-sm text-slate-700"
+        >
+          <p>{{ bookingSuccess() }}</p>
+          <a
+            routerLink="/me/calendar"
+            [queryParams]="{ date: training()!.startAt, view: 'day' }"
+            class="mt-2 inline-flex min-h-11 items-center font-semibold text-[#51477f] hover:underline"
+          >
+            Pokaż termin w kalendarzu <span class="ml-1" aria-hidden="true">→</span>
+          </a>
+        </div>
+      }
+      <p class="training-reservation-price">{{ trainingPriceLabel(training()!) }}</p>
+      <div class="training-reservation-facts">
+        <p>
+          <app-icon name="calendar" />
+          {{ training()!.startAt | date: 'EEEE, d MMMM yyyy · HH:mm' }}
+        </p>
+        <p>
+          <app-icon name="people" /> {{ training()!.bookedCount }}
+          {{ bookingCountLabel(training()!.bookedCount) }}
           @if (training()!.capacity !== null) {
             / {{ training()!.capacity }} miejsc
           }
-        </span>
+        </p>
+        @if (training()!.locationAddress) {
+          @if (locationMapUrl(); as mapUrl) {
+            <p>
+              <app-icon name="school" />
+              <a
+                class="text-[#51477f] underline decoration-dotted underline-offset-2"
+                [href]="mapUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ training()!.locationAddress }}</a
+              >
+            </p>
+          }
+        }
       </div>
+      @if (training()!.capacity !== null) {
+        <div class="training-capacity" aria-live="polite">
+          <div class="training-capacity-label">
+            @if (seatsRemaining() === 0) {
+              <strong>Brak wolnych miejsc</strong>
+            } @else if (seatsRemaining() === 1) {
+              <strong>Zostało 1 miejsce</strong>
+            } @else {
+              <strong>Zostały {{ seatsRemaining() }} miejsca</strong>
+            }
+            <span>{{ bookingProgress() }}%</span>
+          </div>
+          <progress
+            class="training-capacity-progress"
+            [value]="training()!.bookedCount"
+            [max]="training()!.capacity || 1"
+            [attr.aria-label]="
+              'Zajętych miejsc: ' + training()!.bookedCount + ' z ' + training()!.capacity
+            "
+          ></progress>
+        </div>
+      }
       @if (isPast()) {
         <p
-          class="mt-4 inline-flex rounded-full bg-stone-100 px-3 py-1 text-sm font-semibold text-stone-600"
+          class="mt-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600"
         >
-          ✓ Ten trening już się odbył
+          Zapisy są zamknięte, ponieważ termin treningu minął.
         </p>
-      }
-      <button
-        type="button"
-        class="mt-3 min-h-11 rounded-full px-3 py-1 text-sm hover:bg-lime-100"
-        [class.bg-lime-200]="training()!.pawedByCurrentUser"
-        [disabled]="!auth.currentUser()"
-        (click)="togglePaw()"
-      >
-        🐾 {{ training()!.pawCount }}
-        {{ training()!.pawCount === 1 ? 'osoba lubi ten trening' : 'osób lubi ten trening' }}
-      </button>
-
-      <label class="mt-5 inline-block cursor-pointer rounded-lg border border-gray-300 px-4 py-2">
-        {{ training()!.imageKey ? 'Zmień zdjęcie' : 'Dodaj zdjęcie' }}
-        <input
-          class="sr-only"
-          type="file"
-          accept="image/jpeg,image/png"
-          (change)="uploadImage($event)"
-        />
-      </label>
-      <label class="mt-5 inline-block cursor-pointer rounded-lg border border-gray-300 px-4 py-2"
-        >Zrób zdjęcie<input
-          class="sr-only"
-          type="file"
-          accept="image/jpeg,image/png"
-          capture="environment"
-          (change)="uploadImage($event)"
-      /></label>
-      <p class="mt-2 text-sm text-stone-500">
-        JPG lub PNG · maks. 10 MB · minimum 640 × 480 px. Zdjęcie zostanie automatycznie
-        zoptymalizowane.
-      </p>
-      @if (imageUploadError()) {
-        <p class="mt-2 text-sm text-red-600">{{ imageUploadError() }}</p>
-      }
-      <button
-        type="button"
-        class="mt-2 w-full rounded-lg border border-gray-300 px-4 py-2 sm:ml-2 sm:mt-5 sm:w-auto"
-        (click)="openEditModal()"
-      >
-        Edytuj trening
-      </button>
-    </div>
-
-    @if (training()!.imageKey) {
-      <button
-        type="button"
-        class="training-detail-image"
-        aria-label="Powiększ zdjęcie treningu"
-        (click)="enlargedImage.set(trainingImageUrl(training()!.imageKey!))"
-      >
-        <img
-          class="h-full w-full object-cover"
-          [src]="trainingImageUrl(training()!.imageKey!)"
-          [alt]="'Training: ' + training()!.title"
-        />
-      </button>
-    }
-  </section>
-  <app-image-lightbox
-    [src]="enlargedImage()"
-    [alt]="training()!.title"
-    (closed)="enlargedImage.set(null)"
-  />
-
-  @if (training()!.description) {
-    <section class="barkly-card mt-6 p-6">
-      <h2 class="mb-3 text-xl font-semibold">O treningu</h2>
-      <p class="whitespace-pre-wrap break-words text-stone-700">{{ training()!.description }}</p>
-    </section>
-  }
-
-  @if (
-    training()!.locationAddress || (training()!.latitude != null && training()!.longitude != null)
-  ) {
-    <section class="barkly-card mt-6 p-6">
-      <h2 class="mb-3 text-xl font-semibold">Miejsce treningu</h2>
-      @if (training()!.locationAddress) {
-        <p class="mb-4 whitespace-pre-wrap">{{ training()!.locationAddress }}</p>
-      }
-      @if (training()!.latitude != null && training()!.longitude != null) {
-        <app-location-map [latitude]="training()!.latitude!" [longitude]="training()!.longitude!" />
-        <a
-          class="mt-3 inline-block font-medium text-emerald-800 underline"
-          [href]="
-            'https://www.openstreetmap.org/?mlat=' +
-            training()!.latitude +
-            '&mlon=' +
-            training()!.longitude +
-            '#map=16/' +
-            training()!.latitude +
-            '/' +
-            training()!.longitude
+      } @else if (isFull()) {
+        <p
+          class="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800"
+          role="status"
+        >
+          Wszystkie miejsca są już zajęte.
+        </p>
+      } @else if (auth.currentUser()) {
+        @if (myBookingsError() || dogsError()) {
+          <p role="alert" class="mt-4 text-red-700">
+            Nie udało się sprawdzić Twoich psów lub zapisów.
+            <button type="button" class="text-[#51477f]" (click)="loadMyBookings(); loadDogs()">
+              Spróbuj ponownie
+            </button>
+          </p>
+        }
+        <button
+          type="button"
+          class="barkly-button mt-6 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          [disabled]="
+            isFull() ||
+            dogsLoading() ||
+            myBookingsLoading() ||
+            dogsError() ||
+            myBookingsError() ||
+            dogs().length === 0 ||
+            !hasAvailableDog()
           "
-          target="_blank"
-          rel="noopener noreferrer"
-          >Otwórz w OpenStreetMap ↗</a
+          (click)="openQuickBookingModal()"
+        >
+          {{
+            isFull()
+              ? 'Brak wolnych miejsc'
+              : dogsLoading() || myBookingsLoading()
+                ? 'Sprawdzanie zapisów…'
+                : dogsError() || myBookingsError()
+                  ? 'Nie udało się sprawdzić zapisów'
+                  : dogs().length === 0
+                    ? 'Dodaj psa, aby się zapisać'
+                    : hasAvailableDog()
+                      ? 'Zapisz psa'
+                      : 'Wszystkie Twoje psy są zapisane'
+          }}
+        </button>
+        @if (!dogsLoading() && !dogsError() && dogs().length === 0) {
+          <a
+            routerLink="/my-dogs"
+            [queryParams]="{ new: '1', returnUrl: trainingReturnUrl }"
+            class="training-add-dog ml-2 text-[#51477f]"
+            >Dodaj profil psa</a
+          >
+        }
+        @if (!isFull()) {
+          <p class="training-reservation-help mt-3 text-xs leading-5 text-slate-500">
+            @if (dogs().length > 0) {
+              Możesz szybko zapisać psa z profilu albo podać dane innego uczestnika.
+            } @else {
+              Nie masz jeszcze profilu psa? Możesz podać dane uczestnika ręcznie.
+            }
+          </p>
+          <button
+            type="button"
+            class="barkly-button-secondary mt-2 w-full sm:ml-2 sm:mt-6 sm:w-auto"
+            (click)="openBookingModal()"
+          >
+            Wypełnij formularz
+          </button>
+        }
+      } @else {
+        <a
+          class="barkly-button mt-6"
+          routerLink="/account"
+          [queryParams]="{ returnUrl: trainingReturnUrl }"
+          >Zaloguj się, aby zapisać psa</a
         >
       }
-    </section>
-  }
-
-  @if (isEditModalOpen()) {
-    <app-modal title="Edytuj trening" (closed)="closeEditModal()">
-      <app-training-form
-        [training]="training()"
-        (trainingSubmitted)="updateTraining($event)"
-        (cancelled)="closeEditModal()"
-      />
-    </app-modal>
-  }
-
-  @if (isPast()) {
-    <p class="mt-6 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
-      Zapisy są zamknięte, ponieważ termin treningu minął.
-    </p>
-  } @else if (auth.currentUser()) {
-    <button
-      type="button"
-      class="mt-6 w-full rounded-lg bg-black px-4 py-2 text-white disabled:cursor-not-allowed disabled:bg-stone-300 sm:w-auto"
-      [disabled]="dogs().length === 0 || !hasAvailableDog()"
-      (click)="openQuickBookingModal()"
-    >
-      {{
-        dogs().length === 0
-          ? 'Dodaj psa, aby się zapisać'
-          : hasAvailableDog()
-            ? 'Zapisz psa'
-            : 'Wszystkie Twoje psy są zapisane'
-      }}
-    </button>
-    @if (dogs().length > 0) {
-      <button
-        type="button"
-        class="mt-2 w-full rounded-lg border border-gray-300 px-4 py-2 sm:ml-2 sm:mt-6 sm:w-auto"
-        (click)="openBookingModal()"
-      >
-        Zapis ręczny
-      </button>
-    }
-  } @else {
-    <button
-      type="button"
-      class="mt-6 rounded-lg bg-black px-4 py-2 text-white"
-      (click)="openBookingModal()"
-    >
-      Zapisz się na trening
-    </button>
-  }
+    </aside>
+  </div>
 
   @if (isQuickBookingModalOpen()) {
-    <app-modal title="Wybierz psa" (closed)="closeQuickBookingModal()">
-      <p class="mb-4 text-stone-600">Wybierz psa, którego chcesz zapisać na ten trening.</p>
+    <app-modal
+      title="Wybierz psa"
+      [closeDisabled]="quickBookingDogId() !== null"
+      (closed)="closeQuickBookingModal()"
+    >
+      <div class="mb-4 rounded-xl bg-[#f0edf7] p-3">
+        <p class="font-semibold text-[#302c44]">{{ training()!.title }}</p>
+        <p class="mt-1 text-sm text-slate-600">
+          {{ training()!.startAt | date: 'EEEE, d MMMM · HH:mm' }}
+          @if (training()!.capacity !== null) {
+            · wolne miejsca: {{ seatsRemaining() }}
+          }
+        </p>
+      </div>
+      <p class="mb-4 text-slate-600">Wybierz psa, którego chcesz zapisać na ten trening.</p>
+      <label class="mb-3 block text-sm font-medium text-slate-700">
+        Szukaj psa po imieniu lub rasie
+        <input
+          #dogSearchInput
+          type="search"
+          class="barkly-input mt-1 w-full"
+          autocomplete="off"
+          [value]="dogSearch()"
+          (input)="dogSearch.set(dogSearchInput.value)"
+        />
+      </label>
       <div class="space-y-2">
-        @for (dog of dogs(); track dog.id) {
+        @for (dog of searchableDogs(); track dog.id) {
           @if (enrolledDogIds().has(dog.id)) {
             <div
-              class="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 p-3"
+              class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3"
             >
-              <span class="font-medium">{{ dog.name }}</span
-              ><span class="text-sm text-stone-500">Już zapisany</span>
+              <span class="booking-dog"
+                ><span class="booking-dog-photo" aria-hidden="true"
+                  ><app-icon name="paw" />
+                  @if (dog.images?.[0]; as image) {
+                    <img
+                      [src]="dogImageUrl(image.id)"
+                      alt=""
+                      (error)="$any($event.target).hidden = true"
+                    />
+                  }</span
+                ><span class="font-medium">{{ dog.name }}</span></span
+              ><span class="text-sm text-slate-500">Już zapisany</span>
             </div>
           } @else {
             <button
               type="button"
-              class="flex w-full items-center justify-between rounded-xl border border-stone-200 p-3 text-left hover:border-emerald-500 hover:bg-emerald-50"
+              class="flex w-full items-center justify-between rounded-xl border border-slate-200 p-3 text-left hover:border-[#a69acb] hover:bg-[#f0edf7]"
               [disabled]="quickBookingDogId() !== null"
               (click)="quickBook(dog)"
             >
-              <span class="font-medium">{{ dog.name }}</span
-              ><span class="text-sm text-emerald-800">{{
+              <span class="booking-dog"
+                ><span class="booking-dog-photo" aria-hidden="true"
+                  ><app-icon name="paw" />
+                  @if (dog.images?.[0]; as image) {
+                    <img
+                      [src]="dogImageUrl(image.id)"
+                      alt=""
+                      (error)="$any($event.target).hidden = true"
+                    />
+                  }</span
+                ><span class="font-medium">{{ dog.name }}</span></span
+              ><span class="text-sm text-[#51477f]">{{
                 quickBookingDogId() === dog.id ? 'Zapisywanie…' : 'Zapisz'
               }}</span>
             </button>
           }
+        } @empty {
+          <p class="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600">
+            Nie znaleziono psa o takim imieniu lub rasie.
+            <button
+              type="button"
+              class="ml-1 font-semibold text-[#51477f] underline"
+              (click)="dogSearch.set('')"
+            >
+              Wyczyść wyszukiwanie
+            </button>
+          </p>
         }
       </div>
       @if (bookingError()) {
-        <p class="mt-3 text-sm text-red-700">{{ bookingError() }}</p>
+        <p role="alert" class="mt-3 text-sm text-red-700">{{ bookingError() }}</p>
       }
     </app-modal>
   }
 
   @if (isBookingModalOpen()) {
-    <app-modal title="Zapis ręczny" (closed)="closeBookingModal()">
+    <app-modal
+      title="Rezerwacja przez formularz"
+      [closeDisabled]="bookingSaving()"
+      (closed)="closeBookingModal()"
+    >
+      @if (bookingDraft) {
+        <p role="status" class="mb-4 text-sm text-slate-600">Przywrócono dane rezerwacji.</p>
+      }
       <app-booking-form
+        [saving]="bookingSaving()"
+        [ownerName]="auth.currentUser()?.displayName ?? ''"
+        [email]="auth.currentUser()?.email ?? ''"
+        [initialValue]="bookingDraft"
         (bookingSubmitted)="submitBooking($event)"
         (cancelled)="closeBookingModal()"
       />
+      @if (bookingSaving()) {
+        <p role="status">Zapisywanie…</p>
+      }
+      @if (bookingError()) {
+        <p role="alert" class="mt-3 text-red-700">{{ bookingError() }}</p>
+      }
     </app-modal>
   }
 
   @if (canManage()) {
     <div class="mt-6">
+      <p class="mb-3 max-w-2xl text-sm text-slate-600">
+        Przekaż organizacyjne informacje osobom zapisanym. Po terminie treningu wiadomość pojawi się
+        również w ich aktualnościach w Społeczności.
+      </p>
       <app-message-form
         audience="trainings"
         [id]="training()!.id"
@@ -227,73 +650,159 @@
       />
     </div>
   }
-  @if (messagesVisible()) {
-    <section class="mt-8 rounded-xl border border-stone-200 p-5">
-      <h2 class="text-xl font-semibold">Wiadomości od szkoły</h2>
-      @if (messages().length === 0) {
-        <p class="mt-3 text-stone-600">Nie ma jeszcze wiadomości.</p>
+  @if (messagesVisible() || messagesError()) {
+    <section
+      class="mt-8 rounded-xl border border-slate-200 p-5"
+      aria-labelledby="training-messages-title"
+    >
+      <h2 #messagesTitle id="training-messages-title" class="text-xl font-semibold" tabindex="-1">
+        Wiadomości od szkoły
+      </h2>
+      @if (loadingMessages()) {
+        <p role="status" class="mt-3 text-slate-600">Ładujemy wiadomości…</p>
+      } @else if (messagesError()) {
+        <app-retry-notice
+          class="mt-3"
+          message="Nie udało się pobrać wiadomości treningu."
+          (retry)="messagesTitle.focus(); retryMessages()"
+        />
+      } @else if (messages().length === 0) {
+        <p class="mt-3 text-slate-600">Nie ma jeszcze wiadomości.</p>
       }
       @for (message of messages(); track message.id) {
-        <article class="mt-4 border-t border-stone-200 pt-4">
-          <time class="text-sm text-stone-500">{{
+        <article class="mt-4 border-t border-slate-200 pt-4">
+          <time class="text-sm text-slate-500">{{
             message.createdAt | date: 'dd.MM.yyyy HH:mm'
           }}</time>
-          <p class="mt-1 whitespace-pre-wrap break-words">{{ message.message }}</p>
+          <p class="mt-1 whitespace-pre-wrap wrap-anywhere">{{ message.message }}</p>
         </article>
       }
-      @if (moreMessages()) {
+      @if (moreMessages() && !messagesError()) {
         <button
           type="button"
-          class="mt-4 font-medium text-emerald-800"
+          class="mt-4 min-h-11 font-medium text-[#51477f]"
           [disabled]="loadingMessages()"
-          (click)="loadMessages(true)"
+          (click)="messagesTitle.focus(); loadMessages(true)"
         >
           Pokaż starsze wiadomości
         </button>
       }
     </section>
   }
-  @if (messagesError()) {
-    <p role="alert" class="mt-4 text-red-700">Nie udało się pobrać wiadomości treningu.</p>
-  }
-  <section class="training-bookings mt-8">
-    <div class="mb-4 flex items-end justify-between gap-3">
-      <div>
-        <p class="barkly-eyebrow">Uczestnicy</p>
-        <h2>Zapisy</h2>
-      </div>
-      <span>{{ bookings().length }}</span>
-    </div>
-
-    @if (bookings().length === 0) {
-      <p class="text-gray-500">Nie ma jeszcze zapisów.</p>
-    } @else {
-      <ul class="space-y-3">
-        @for (booking of bookings(); track booking.id) {
-          <li class="training-booking rounded-lg border border-gray-200 p-3">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-              <div class="min-w-0">
-                <p class="font-medium">{{ booking.ownerName }} & {{ booking.dogName }}</p>
-                <p class="text-sm text-gray-600">{{ booking.email }}</p>
-
-                @if (booking.notes) {
-                  <p class="mt-2 text-sm">{{ booking.notes }}</p>
-                }
-              </div>
-
-              <button
-                type="button"
-                class="rounded-lg border border-red-300 px-3 py-1 text-sm text-red-700 hover:bg-red-50"
-                (click)="deleteBooking(booking.id)"
-              >
-                Usuń
-              </button>
-            </div>
-          </li>
+  @if (canManage()) {
+    <section class="training-bookings mt-8">
+      <div class="mb-4 flex items-end justify-between gap-3">
+        <div>
+          <p class="barkly-eyebrow">Uczestnicy</p>
+          <h2>Zapisy</h2>
+        </div>
+        @if (!bookingsLoading() && !bookingsError()) {
+          <span>{{ bookings().length }}</span>
         }
-      </ul>
-    }
-  </section>
+      </div>
+
+      @if (bookingsLoading()) {
+        <p role="status">Ładujemy zapisy…</p>
+      } @else if (bookingsError()) {
+        <p role="alert">
+          Nie udało się pobrać zapisów.
+          <button type="button" (click)="loadBookings()">Spróbuj ponownie</button>
+        </p>
+      } @else if (bookings().length === 0) {
+        <p class="text-gray-500">Nie ma jeszcze zapisów.</p>
+      } @else {
+        @if (bookingDecisionError()) {
+          <p role="alert" class="mb-3 text-sm text-red-700">{{ bookingDecisionError() }}</p>
+        }
+        <ul class="space-y-3">
+          @for (booking of bookings(); track booking.id) {
+            <li class="training-booking rounded-lg border border-gray-200 p-3">
+              <div
+                class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+              >
+                <div class="min-w-0">
+                  <p class="font-medium">{{ booking.ownerName }} & {{ booking.dogName }}</p>
+                  <p class="text-sm text-gray-600">{{ booking.email }}</p>
+                  <p
+                    class="mt-1 text-xs font-semibold"
+                    [class.text-amber-700]="booking.status === 'PENDING'"
+                    [class.text-emerald-700]="booking.status === 'CONFIRMED'"
+                    [class.text-slate-500]="booking.status === 'DECLINED'"
+                  >
+                    {{
+                      booking.status === 'PENDING'
+                        ? 'Oczekuje na decyzję'
+                        : booking.status === 'CONFIRMED'
+                          ? 'Udział potwierdzony'
+                          : 'Zgłoszenie odrzucone'
+                    }}
+                  </p>
+
+                  @if (booking.notes) {
+                    <p class="mt-2 text-sm">{{ booking.notes }}</p>
+                  }
+                </div>
+
+                @if (booking.status === 'PENDING') {
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+                      [disabled]="decidingBookingId() !== null"
+                      (click)="decideBooking(booking, 'CONFIRMED')"
+                    >
+                      {{ decidingBookingId() === booking.id ? 'Zapisywanie…' : 'Potwierdź udział' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-lg border border-amber-300 px-3 py-2 text-sm text-amber-900 hover:bg-amber-50"
+                      [disabled]="decidingBookingId() !== null"
+                      (click)="decideBooking(booking, 'DECLINED')"
+                    >
+                      Odrzuć
+                    </button>
+                  </div>
+                }
+                <button
+                  type="button"
+                  class="rounded-lg border border-red-300 px-3 py-1 text-sm text-red-700 hover:bg-red-50"
+                  [disabled]="deletingBookingId() !== null"
+                  (click)="deleteBooking(booking.id)"
+                >
+                  {{ deletingBookingId() === booking.id ? 'Usuwanie…' : 'Usuń' }}
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+  @if (pendingDeleteBooking(); as booking) {
+    <app-confirm-dialog
+      title="Usuń zapis uczestnika"
+      [message]="
+        'Usunąć zapis ' + booking.ownerName + ' i psa ' + booking.dogName + ' na ten trening?'
+      "
+      confirmLabel="Usuń zapis"
+      [busy]="deletingBookingId() === booking.id"
+      [error]="deleteBookingError()"
+      (closed)="cancelDeleteBooking()"
+      (confirmed)="confirmDeleteBooking()"
+    />
+  }
 } @else {
-  <p>Training not found.</p>
+  @if (trainingLoading()) {
+    <p role="status">Ładujemy trening…</p>
+  } @else if (trainingError()) {
+    <p role="alert">
+      Nie udało się pobrać treningu.
+      <button type="button" (click)="loadTraining()">Spróbuj ponownie</button>
+    </p>
+  } @else {
+    <section class="barkly-card space-y-4 p-6">
+      <h1 class="barkly-page-title">Nie znaleziono treningu.</h1>
+      <a routerLink="/trainings" class="barkly-button-secondary">Wróć do zajęć</a>
+    </section>
+  }
 }

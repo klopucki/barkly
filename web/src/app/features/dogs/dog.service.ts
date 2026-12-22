@@ -6,6 +6,7 @@ import {
   DogImage,
   DogPayload,
   DogPost,
+  DogPostFeedPage,
   DogPostComment,
   DogVisibility,
   PostReactionType,
@@ -50,8 +51,14 @@ export class DogService {
     return this.http.delete<void>(`/api/dog-images/${id}`);
   }
 
-  posts$(): Observable<DogPost[]> {
-    return this.http.get<DogPost[]>('/api/dog-posts');
+  posts$(dogId?: number, mine = false): Observable<DogPost[]> {
+    return this.http.get<DogPost[]>('/api/dog-posts', {
+      params: { ...(dogId === undefined ? {} : { dogId }), ...(mine ? { mine: true } : {}) },
+    });
+  }
+
+  postFeedPage$(page = 0, size = 20): Observable<DogPostFeedPage> {
+    return this.http.get<DogPostFeedPage>('/api/dog-posts/feed', { params: { page, size } });
   }
 
   createPost$(dogId: number, content: string, image: File | null): Observable<DogPost> {
@@ -68,6 +75,14 @@ export class DogService {
 
   reactToPost$(id: number, reactionType: PostReactionType): Observable<DogPost> {
     return this.http.put<DogPost>(`/api/dog-posts/${id}/reaction`, { reactionType });
+  }
+
+  reactionPeople$(
+    id: number,
+  ): Observable<{ displayName: string; reactionType: PostReactionType }[]> {
+    return this.http.get<{ displayName: string; reactionType: PostReactionType }[]>(
+      `/api/dog-posts/${id}/reactions`,
+    );
   }
 
   comments$(id: number): Observable<DogPostComment[]> {

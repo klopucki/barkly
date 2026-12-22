@@ -1,12 +1,15 @@
 package pl.barkly.user;
 
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import pl.barkly.training.image.TrainingImageStorage;
 import pl.barkly.user.api.CurrentUserResponse;
 import pl.barkly.user.api.RegisterRequest;
 
@@ -77,6 +80,51 @@ public class UserService {
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         user.updateDisplayName(displayName);
         return CurrentUserResponse.from(user);
+    }
+
+    @Transactional
+    public CurrentUserResponse updateProfileImage(
+            MultipartFile image, TrainingImageStorage imageStorage) {
+        UserEntity user = currentUserForUpdate();
+        String previousKey = user.getProfileImageKey();
+        String newKey = imageStorage.store(image);
+        try {
+            user.updateProfileImage(newKey);
+            userRepository.saveAndFlush(user);
+        } catch (RuntimeException exception) {
+            imageStorage.delete(newKey);
+            throw exception;
+        }
+        if (previousKey != null) imageStorage.delete(previousKey);
+        return CurrentUserResponse.from(user);
+    }
+
+    @Transactional
+    public CurrentUserResponse removeProfileImage(TrainingImageStorage imageStorage) {
+        UserEntity user = currentUserForUpdate();
+        String previousKey = user.getProfileImageKey();
+        user.updateProfileImage(null);
+        userRepository.saveAndFlush(user);
+        if (previousKey != null) imageStorage.delete(previousKey);
+        return CurrentUserResponse.from(user);
+    }
+
+    @Transactional(readOnly = true)
+    public Resource loadProfileImage(String key, TrainingImageStorage imageStorage) {
+        if (key == null
+                || !key.matches("[A-Za-z0-9_-]+\\.(jpg|jpeg|png|webp)")
+                || !userRepository.existsByProfileImageKey(key)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile image not found");
+        }
+        return imageStorage.load(key);
+    }
+
+    private UserEntity currentUserForUpdate() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        return userRepository
+                .findLockedByEmail(email)
+                .filter(UserEntity::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
     @Transactional(readOnly = true)

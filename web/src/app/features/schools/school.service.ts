@@ -14,9 +14,10 @@ export class SchoolService {
     page = 0,
     size = 20,
     favoritesOnly = false,
+    city = '',
   ): Observable<PageResult<School>> {
     return this.http.get<PageResult<School>>('/api/query/schools', {
-      params: { query, page, size, favoritesOnly },
+      params: { query, city, page, size, favoritesOnly },
     });
   }
   mine$(): Observable<School[]> {

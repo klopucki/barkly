@@ -11,6 +11,7 @@
 
 web/node_modules
 web/dist
+web/.angular
 
 infra/kubernetes
 infra/helm

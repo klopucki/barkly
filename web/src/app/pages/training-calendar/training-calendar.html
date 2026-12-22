@@ -2,23 +2,21 @@
   <a routerLink="/me" class="calendar-back">← Twoje miejsce</a>
   <header class="calendar-header">
     <div>
-      <p class="barkly-eyebrow">Twój rytm</p>
-      <h1 class="barkly-page-title mt-2">Kalendarz treningów</h1>
-      <p class="mt-3 max-w-xl text-stone-600">
-        Wszystkie spotkania Twoich psów — nadchodzące i te, do których możesz wrócić.
-      </p>
+      <h1 class="barkly-page-title">Mój kalendarz treningowy</h1>
+      <p class="mt-3 max-w-xl text-slate-600">Zobacz terminy, swoje zapisy i historię treningów.</p>
     </div>
+    <a routerLink="/trainings" class="barkly-button">Umów trening</a>
   </header>
 
-  @if (today().length) {
+  @if (!loading() && !error() && today().length) {
     <section class="today-card">
       <div>
-        <p class="barkly-eyebrow !text-lime-200">Dzisiaj</p>
+        <p class="barkly-eyebrow">Dzisiaj</p>
         <h2>Macie trening.</h2>
       </div>
       <div class="today-list">
         @for (item of today(); track item.bookingId) {
-          <a [routerLink]="['/trainings', item.trainingId]"
+          <a [routerLink]="['/trainings', item.trainingId]" [queryParams]="trainingLinkParams()"
             >{{ item.startAt | date: 'HH:mm' }} · {{ item.dogName }} · {{ item.trainingTitle }} →</a
           >
         }
@@ -26,81 +24,437 @@
     </section>
   }
 
-  <div class="calendar-tabs" role="tablist" aria-label="Widok kalendarza">
-    <button type="button" [class.active]="view() === 'upcoming'" (click)="setView('upcoming')">
-      Nadchodzące
-    </button>
-    <button type="button" [class.active]="view() === 'month'" (click)="setView('month')">
+  <div class="calendar-tabs" role="group" aria-label="Wybierz widok kalendarza">
+    <button
+      type="button"
+      [class.active]="view() === 'month'"
+      [attr.aria-pressed]="view() === 'month'"
+      (click)="setView('month')"
+    >
       Miesiąc
     </button>
-    <button type="button" [class.active]="view() === 'past'" (click)="setView('past')">
+    <button
+      type="button"
+      [class.active]="view() === 'week'"
+      [attr.aria-pressed]="view() === 'week'"
+      (click)="setView('week')"
+    >
+      Tydzień
+    </button>
+    <button
+      type="button"
+      [class.active]="view() === 'day'"
+      [attr.aria-pressed]="view() === 'day'"
+      (click)="setView('day')"
+    >
+      Dzień
+    </button>
+    <button
+      #upcomingView
+      type="button"
+      class="calendar-list-view"
+      [class.active]="view() === 'upcoming'"
+      [attr.aria-pressed]="view() === 'upcoming'"
+      (click)="setView('upcoming')"
+    >
+      Nadchodzące
+    </button>
+    <button
+      type="button"
+      class="calendar-list-view"
+      [class.active]="view() === 'past'"
+      [attr.aria-pressed]="view() === 'past'"
+      (click)="setView('past')"
+    >
       Historia
     </button>
   </div>
+  @if (cancellationError() && !pendingCancellation()) {
+    <p
+      role="alert"
+      class="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-800"
+    >
+      {{ cancellationError() }}
+    </p>
+  }
+  @if (cancellationMessage()) {
+    <p
+      role="status"
+      aria-live="polite"
+      class="mb-4 rounded-xl border border-[#d9e3f3] bg-[#f7f6fb] px-3 py-3 text-sm text-[#51477f]"
+    >
+      {{ cancellationMessage() }}
+    </p>
+  }
 
-  @if (loading()) {
-    <p class="mt-6 text-stone-500">Ładowanie kalendarza…</p>
-  } @else if (view() === 'month') {
-    <section class="month-view barkly-card">
-      <div class="month-controls">
-        <button type="button" (click)="previousMonth()" aria-label="Poprzedni miesiąc">←</button>
-        <h2>{{ month() | date: 'LLLL y' }}</h2>
-        <button type="button" (click)="nextMonth()" aria-label="Następny miesiąc">→</button>
-      </div>
-      <div class="weekday-row">
-        <span>Pon</span><span>Wt</span><span>Śr</span><span>Czw</span><span>Pt</span><span>Sob</span
-        ><span>Nie</span>
-      </div>
-      <div class="month-grid">
-        @for (day of days(); track day.date.toISOString()) {
-          <div
-            class="calendar-day"
-            [class.outside]="!day.currentMonth"
-            [class.today]="isToday(day.date)"
-          >
-            <span>{{ day.date | date: 'd' }}</span>
-            @for (item of day.entries; track item.bookingId) {
-              <a
-                [routerLink]="['/trainings', item.trainingId]"
-                [attr.aria-label]="item.trainingTitle + ', ' + item.dogName"
+  <div
+    class="calendar-content"
+    [class.with-sidebar]="
+      !loading() && !error() && (view() === 'week' || view() === 'day' || view() === 'month')
+    "
+  >
+    <section #calendarResults class="calendar-main" aria-label="Terminy i rezerwacje" tabindex="-1">
+      @if (loading()) {
+        <p class="mt-6 text-slate-500" role="status">Ładowanie kalendarza…</p>
+      } @else if (error()) {
+        <app-retry-notice
+          class="mt-6"
+          message="Nie udało się pobrać Twoich zapisów."
+          (retry)="calendarResults.focus(); load()"
+        />
+      } @else if (view() === 'week') {
+        <section class="week-view" aria-label="Kalendarz tygodniowy">
+          <div class="month-controls">
+            <button type="button" (click)="moveWeek(-1)" aria-label="Poprzedni tydzień">←</button>
+            <h2>
+              {{ weekDays()[0].date | date: 'd MMM' }} –
+              {{ weekDays()[6].date | date: 'd MMM y' }}
+            </h2>
+            <button type="button" (click)="moveWeek(1)" aria-label="Następny tydzień">→</button>
+          </div>
+          <button type="button" class="calendar-today" (click)="goToToday()">Dzisiaj</button>
+          <div class="week-days">
+            @for (day of weekDays(); track day.date.toISOString()) {
+              <button
+                type="button"
+                [class.selected]="isSelected(day.date)"
+                [attr.aria-pressed]="isSelected(day.date)"
+                [attr.aria-label]="
+                  (day.date | date: 'EEEE, d MMMM y') + ', liczba zajęć: ' + day.entries.length
+                "
+                (click)="selectDay(day.date)"
               >
-                {{ item.startAt | date: 'HH:mm' }} {{ item.dogName }}
-              </a>
+                <span>{{ day.date | date: 'EEE' }}</span
+                ><strong>{{ day.date | date: 'd' }}</strong>
+                <small>{{ day.entries.length ? day.entries.length + ' zaj.' : ' ' }}</small>
+              </button>
             }
           </div>
-        }
-      </div>
-    </section>
-  } @else {
-    <section class="agenda-list">
-      @for (item of view() === 'upcoming' ? upcoming() : past(); track item.bookingId) {
-        <a [routerLink]="['/trainings', item.trainingId]" class="agenda-item barkly-card group">
-          <time
-            ><strong>{{ item.startAt | date: 'dd' }}</strong
-            ><span>{{ item.startAt | date: 'MMM' }}</span></time
-          >
-          <div>
-            <p class="barkly-eyebrow">{{ item.trainingType }}</p>
-            <h2>{{ item.trainingTitle }}</h2>
-            <p>{{ item.startAt | date: 'EEEE, HH:mm' }} · z {{ item.trainerName }}</p>
+          <h2 class="week-heading">Plan na {{ selectedDay() | date: 'd MMMM' }}</h2>
+          <div class="agenda-list">
+            @for (item of selectedEntries(); track item.bookingId) {
+              <article class="agenda-item barkly-card">
+                <a
+                  [routerLink]="['/trainings', item.trainingId]"
+                  [queryParams]="trainingLinkParams()"
+                  class="agenda-item-link"
+                >
+                  <time [attr.datetime]="item.startAt"
+                    ><strong>{{ item.startAt | date: 'HH:mm' }}</strong></time
+                  >
+                  <div>
+                    <h2>{{ item.trainingTitle }}</h2>
+                    <p>{{ item.trainerName }}</p>
+                    <small
+                      class="calendar-booking-status"
+                      [class.is-pending]="item.status === 'PENDING'"
+                    >
+                      {{ bookingStatusLabel(item) }}
+                    </small>
+                  </div>
+                  <span class="agenda-dog"><app-icon name="paw" /> {{ item.dogName }}</span>
+                  <span class="agenda-arrow" aria-hidden="true">→</span>
+                </a>
+                @if (isBookingFuture(item)) {
+                  <button
+                    type="button"
+                    class="agenda-cancel"
+                    [disabled]="cancelingBookingId() !== null"
+                    (click)="cancelBooking(item)"
+                  >
+                    {{ cancelingBookingId() === item.bookingId ? 'Odwoływanie…' : 'Odwołaj zapis' }}
+                  </button>
+                }
+              </article>
+            } @empty {
+              <p class="week-empty">Brak zajęć w tym dniu.</p>
+            }
           </div>
-          <span class="agenda-dog">🐾 {{ item.dogName }}</span
-          ><span class="agenda-arrow">→</span>
-        </a>
-      } @empty {
-        <div class="calendar-empty">
-          <p class="text-2xl">🐾</p>
-          <h2>
-            {{
-              view() === 'upcoming'
-                ? 'Nie macie jeszcze zaplanowanych treningów.'
-                : 'Nie ma jeszcze treningów w historii.'
-            }}
-          </h2>
-          <p>Gdy zapiszesz psa na trening, pojawi się on właśnie tutaj.</p>
-          <a routerLink="/trainings" class="barkly-button">Znajdź trening</a>
-        </div>
+        </section>
+      } @else if (view() === 'month') {
+        <section class="month-view barkly-card">
+          <div class="month-controls">
+            <button type="button" (click)="previousMonth()" aria-label="Poprzedni miesiąc">
+              ←
+            </button>
+            <h2>{{ month() | date: 'LLLL y' }}</h2>
+            <button type="button" (click)="nextMonth()" aria-label="Następny miesiąc">→</button>
+          </div>
+          <button type="button" class="calendar-today" (click)="goToToday()">Dzisiaj</button>
+          <div class="weekday-row">
+            <span>Pon</span><span>Wt</span><span>Śr</span><span>Czw</span><span>Pt</span
+            ><span>Sob</span><span>Nie</span>
+          </div>
+          <div class="month-grid">
+            @for (day of days(); track day.date.toISOString()) {
+              <div
+                class="calendar-day"
+                [class.outside]="!day.currentMonth"
+                [class.today]="isToday(day.date)"
+                [class.selected]="isSelected(day.date)"
+              >
+                <button
+                  type="button"
+                  class="calendar-date-button"
+                  [attr.aria-current]="isToday(day.date) ? 'date' : null"
+                  [attr.aria-label]="
+                    'Pokaż plan na ' +
+                    (day.date | date: 'd MMMM y') +
+                    ', liczba zajęć: ' +
+                    day.entries.length
+                  "
+                  (click)="selectCalendarDay(day.date)"
+                >
+                  {{ day.date | date: 'd' }}
+                  @if (day.entries.length) {
+                    <span class="calendar-day-markers" aria-hidden="true">
+                      @for (item of day.entries.slice(0, 3); track item.bookingId) {
+                        <span></span>
+                      }
+                    </span>
+                  }
+                </button>
+                @for (item of day.entries; track item.bookingId) {
+                  <a
+                    [routerLink]="['/trainings', item.trainingId]"
+                    [queryParams]="trainingLinkParams()"
+                    [attr.aria-label]="
+                      item.trainingTitle + ', ' + item.dogName + ', ' + bookingStatusLabel(item)
+                    "
+                  >
+                    {{ item.startAt | date: 'HH:mm' }} {{ item.dogName }}
+                  </a>
+                }
+              </div>
+            }
+          </div>
+          <h2 class="week-heading">Plan na {{ selectedDay() | date: 'EEEE, d MMMM y' }}</h2>
+          <div class="agenda-list">
+            @for (item of selectedEntries(); track item.bookingId) {
+              <article class="agenda-item barkly-card">
+                <a
+                  [routerLink]="['/trainings', item.trainingId]"
+                  [queryParams]="trainingLinkParams()"
+                  class="agenda-item-link"
+                >
+                  <time [attr.datetime]="item.startAt"
+                    ><strong>{{ item.startAt | date: 'HH:mm' }}</strong></time
+                  >
+                  <div>
+                    <h2>{{ item.trainingTitle }}</h2>
+                    <p>{{ item.trainerName }}</p>
+                    <small
+                      class="calendar-booking-status"
+                      [class.is-pending]="item.status === 'PENDING'"
+                    >
+                      {{ bookingStatusLabel(item) }}
+                    </small>
+                  </div>
+                  <span class="agenda-dog"><app-icon name="paw" /> {{ item.dogName }}</span>
+                  <span class="agenda-arrow" aria-hidden="true">→</span>
+                </a>
+                @if (isBookingFuture(item)) {
+                  <button
+                    type="button"
+                    class="agenda-cancel"
+                    [disabled]="cancelingBookingId() !== null"
+                    (click)="cancelBooking(item)"
+                  >
+                    {{ cancelingBookingId() === item.bookingId ? 'Odwoływanie…' : 'Odwołaj zapis' }}
+                  </button>
+                }
+              </article>
+            } @empty {
+              <p class="week-empty">Brak zajęć w tym dniu.</p>
+            }
+          </div>
+        </section>
+      } @else if (view() === 'day') {
+        <section class="day-view barkly-card" aria-label="Plan dzienny">
+          <div class="month-controls">
+            <button type="button" (click)="moveDay(-1)" aria-label="Poprzedni dzień">←</button>
+            <h2>{{ selectedDay() | date: 'EEEE, d MMMM y' }}</h2>
+            <button type="button" (click)="moveDay(1)" aria-label="Następny dzień">→</button>
+          </div>
+          <button type="button" class="calendar-today" (click)="goToToday()">Dzisiaj</button>
+          <h2 class="week-heading">Plan dnia</h2>
+          <div class="agenda-list">
+            @for (item of selectedEntries(); track item.bookingId) {
+              <article class="agenda-item barkly-card">
+                <a
+                  [routerLink]="['/trainings', item.trainingId]"
+                  [queryParams]="trainingLinkParams()"
+                  class="agenda-item-link"
+                >
+                  <time [attr.datetime]="item.startAt"
+                    ><strong>{{ item.startAt | date: 'HH:mm' }}</strong></time
+                  >
+                  <div>
+                    <h2>{{ item.trainingTitle }}</h2>
+                    <p>{{ item.trainerName }}</p>
+                    <small
+                      class="calendar-booking-status"
+                      [class.is-pending]="item.status === 'PENDING'"
+                    >
+                      {{ bookingStatusLabel(item) }}
+                    </small>
+                  </div>
+                  <span class="agenda-dog"><app-icon name="paw" /> {{ item.dogName }}</span>
+                  <span class="agenda-arrow" aria-hidden="true">→</span>
+                </a>
+                @if (isBookingFuture(item)) {
+                  <button
+                    type="button"
+                    class="agenda-cancel"
+                    [disabled]="cancelingBookingId() !== null"
+                    (click)="cancelBooking(item)"
+                  >
+                    {{ cancelingBookingId() === item.bookingId ? 'Odwoływanie…' : 'Odwołaj zapis' }}
+                  </button>
+                }
+              </article>
+            } @empty {
+              <p class="week-empty">Brak zajęć w tym dniu.</p>
+            }
+          </div>
+        </section>
+      } @else {
+        <section class="agenda-list">
+          @for (item of view() === 'upcoming' ? upcoming() : past(); track item.bookingId) {
+            <article class="agenda-item barkly-card">
+              <a
+                [routerLink]="['/trainings', item.trainingId]"
+                [queryParams]="trainingLinkParams()"
+                class="agenda-item-link"
+              >
+                <time [attr.datetime]="item.startAt"
+                  ><strong>{{ item.startAt | date: 'dd' }}</strong
+                  ><span>{{ item.startAt | date: 'MMM' }}</span></time
+                >
+                <div>
+                  <p class="barkly-eyebrow">{{ item.trainingType }}</p>
+                  <h2>{{ item.trainingTitle }}</h2>
+                  <p>{{ item.startAt | date: 'EEEE, HH:mm' }} · z {{ item.trainerName }}</p>
+                  <small
+                    class="calendar-booking-status"
+                    [class.is-pending]="item.status === 'PENDING'"
+                  >
+                    {{ bookingStatusLabel(item) }}
+                  </small>
+                </div>
+                <span class="agenda-dog"><app-icon name="paw" /> {{ item.dogName }}</span
+                ><span class="agenda-arrow" aria-hidden="true">→</span>
+              </a>
+              @if (view() === 'upcoming' && isBookingFuture(item)) {
+                <button
+                  type="button"
+                  class="agenda-cancel"
+                  [disabled]="cancelingBookingId() !== null"
+                  (click)="cancelBooking(item)"
+                >
+                  {{ cancelingBookingId() === item.bookingId ? 'Odwoływanie…' : 'Odwołaj zapis' }}
+                </button>
+              }
+            </article>
+          } @empty {
+            <div class="calendar-empty">
+              <p class="text-[#51477f]"><app-icon name="paw" /></p>
+              <h2>
+                {{
+                  view() === 'upcoming'
+                    ? 'Nie macie jeszcze zaplanowanych treningów.'
+                    : 'Nie ma jeszcze treningów w historii.'
+                }}
+              </h2>
+              <p>Gdy zapiszesz psa na trening, pojawi się on właśnie tutaj.</p>
+              <a routerLink="/trainings" class="barkly-button">Znajdź trening</a>
+            </div>
+          }
+        </section>
       }
     </section>
+    @if (!loading() && !error() && (view() === 'week' || view() === 'day' || view() === 'month')) {
+      <aside class="calendar-sidebar" aria-label="Podsumowanie kalendarza">
+        <section>
+          <header class="calendar-sidebar-heading">
+            <h2>Nadchodzące rezerwacje</h2>
+            @if (upcoming().length > 3) {
+              <button
+                type="button"
+                class="calendar-summary-link"
+                (click)="setView('upcoming'); upcomingView.focus()"
+              >
+                Zobacz wszystkie →
+              </button>
+            }
+          </header>
+          <p>Twoje najbliższe zaplanowane zajęcia.</p>
+          @for (item of upcoming().slice(0, 3); track item.bookingId) {
+            <a
+              class="calendar-summary-entry"
+              [routerLink]="['/trainings', item.trainingId]"
+              [queryParams]="trainingLinkParams()"
+            >
+              <time [attr.datetime]="item.startAt"
+                ><strong>{{ item.startAt | date: 'dd' }}</strong
+                ><span>{{ item.startAt | date: 'MMM' }}</span></time
+              >
+              <span
+                ><strong>{{ item.trainingTitle }}</strong
+                ><small>{{ item.startAt | date: 'EEEE, HH:mm' }} · {{ item.dogName }}</small
+                ><small
+                  class="calendar-booking-status"
+                  [class.is-pending]="item.status === 'PENDING'"
+                  >{{ bookingStatusLabel(item) }}</small
+                ></span
+              >
+              <span aria-hidden="true">→</span>
+            </a>
+          } @empty {
+            <p>Nie masz jeszcze nadchodzących rezerwacji.</p>
+            <a class="calendar-summary-link" routerLink="/trainings">Znajdź zajęcia →</a>
+          }
+        </section>
+        @if (dogsInUpcoming().length) {
+          <section>
+            <h2>Moje psy w treningach</h2>
+            <p>Nadchodzące zajęcia Twoich psów.</p>
+            @for (dog of dogsInUpcoming(); track dog.id ?? dog.name) {
+              @if (dog.id !== null) {
+                <a class="calendar-summary-dog" [routerLink]="['/dogs', dog.id]">
+                  <span class="calendar-summary-paw"><app-icon name="paw" /></span>
+                  <span
+                    ><strong>{{ dog.name }}</strong
+                    ><small>Liczba zapisów: {{ dog.count }}</small></span
+                  >
+                  <span aria-hidden="true">→</span>
+                </a>
+              } @else {
+                <div class="calendar-summary-dog">
+                  <span class="calendar-summary-paw"><app-icon name="paw" /></span>
+                  <span
+                    ><strong>{{ dog.name }}</strong
+                    ><small>Liczba zapisów: {{ dog.count }}</small></span
+                  >
+                </div>
+              }
+            }
+          </section>
+        }
+      </aside>
+    }
+  </div>
+  @if (pendingCancellation(); as booking) {
+    <app-confirm-dialog
+      title="Odwołaj zapis na trening"
+      [message]="
+        'Czy odwołać zapis psa ' + booking.dogName + ' na trening „' + booking.trainingTitle + '”?'
+      "
+      confirmLabel="Odwołaj zapis"
+      [busy]="cancelingBookingId() === booking.bookingId"
+      [error]="cancellationError()"
+      (closed)="cancelPendingCancellation()"
+      (confirmed)="confirmCancellation()"
+    />
   }
 </section>

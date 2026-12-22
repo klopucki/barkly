@@ -6,6 +6,7 @@
       (click)="format('**', '**')"
       [disabled]="disabled || preview"
       title="Pogrubienie"
+      aria-label="Pogrubienie"
     >
       <strong>B</strong>
     </button>
@@ -14,6 +15,7 @@
       (click)="format('*', '*')"
       [disabled]="disabled || preview"
       title="Kursywa"
+      aria-label="Kursywa"
     >
       <em>I</em>
     </button>
@@ -22,6 +24,7 @@
       (click)="format('### ')"
       [disabled]="disabled || preview"
       title="Nagłówek"
+      aria-label="Nagłówek"
     >
       H
     </button>
@@ -30,6 +33,7 @@
       (click)="format('- ')"
       [disabled]="disabled || preview"
       title="Element listy"
+      aria-label="Element listy"
     >
       ☰
     </button>

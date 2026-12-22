@@ -57,6 +57,17 @@ public class SharedAccessService {
                         dog.getId(), user.getId(), AccessStatus.ACCEPTED);
     }
 
+    @Transactional(readOnly = true)
+    public List<Long> schoolManagerIds(SchoolEntity school) {
+        var managerIds = new java.util.LinkedHashSet<Long>();
+        if (school.getOwner().isActive()) managerIds.add(school.getOwner().getId());
+        managerIds.addAll(schools.findAcceptedManagerIds(school.getId()));
+        userRepository.findAllByRoleAndActiveTrue(UserRole.SUPER_ADMIN).stream()
+                .map(UserEntity::getId)
+                .forEach(managerIds::add);
+        return List.copyOf(managerIds);
+    }
+
     private UserEntity invitee(String email, UserEntity current) {
         UserEntity user =
                 userRepository

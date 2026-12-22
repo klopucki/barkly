@@ -29,6 +29,7 @@ export interface SchoolNews {
   id: number;
   schoolId: number;
   schoolName: string;
+  schoolSlug?: string;
   authorId: number;
   authorDisplayName: string;
   title: string;

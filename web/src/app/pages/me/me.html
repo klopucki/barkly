@@ -1,197 +1,570 @@
 @if (auth.currentUser(); as user) {
-  <section class="max-w-4xl">
-    <div class="rounded-3xl bg-stone-950 px-7 py-10 text-white sm:px-10">
-      <p class="barkly-eyebrow !text-lime-300">Twoje miejsce</p>
-      <div class="mt-5 flex items-center gap-4">
-        <div
-          class="flex h-16 w-16 items-center justify-center rounded-full bg-lime-300 text-2xl font-bold text-stone-950"
-        >
-          {{ user.displayName.slice(0, 1).toUpperCase() }}
-        </div>
-        <div class="min-w-0">
-          <h1 class="text-3xl font-semibold tracking-tight">Cześć, {{ user.displayName }}.</h1>
-          <p class="mt-1 break-words text-stone-300">{{ user.email }}</p>
-        </div>
-      </div>
-      @if (editingName()) {
-        <form class="mt-6 max-w-md" (ngSubmit)="saveName()">
-          <label for="displayName" class="block text-sm font-semibold">Nazwa wyświetlana</label>
-          <input
-            id="displayName"
-            name="displayName"
-            [(ngModel)]="displayName"
-            maxlength="100"
-            required
-            class="mt-2 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-stone-950"
-          />
-          @if (nameError()) {
-            <p role="alert" class="mt-2 text-sm text-red-200">{{ nameError() }}</p>
+  <section class="me-page">
+    @if (!savedOnly) {
+      <div class="me-profile">
+        <p class="barkly-eyebrow">Twoje konto</p>
+        <h1 class="mt-2 text-3xl font-semibold tracking-tight">Mój profil</h1>
+        <p class="mt-2 text-slate-600">Zarządzaj swoim profilem, psami i aktywnością w Barkly.</p>
+        <div class="mt-5 flex items-center gap-4">
+          <label class="me-avatar-upload" [class.is-uploading]="profileImageSaving()">
+            @if (user.profileImageKey) {
+              <img [src]="profileImageUrl(user.profileImageKey)" alt="Zdjęcie profilowe" />
+            } @else {
+              <span>{{ user.displayName.slice(0, 1).toUpperCase() }}</span>
+            }
+            <span class="sr-only">{{
+              profileImageSaving() ? 'Zapisywanie zdjęcia' : 'Zmień zdjęcie profilowe'
+            }}</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png"
+              aria-label="Wybierz zdjęcie profilowe"
+              [disabled]="profileImageSaving()"
+              (change)="uploadProfileImage($event)"
+            />
+          </label>
+          <div class="min-w-0">
+            <h2 class="text-2xl font-semibold tracking-tight">{{ user.displayName }}</h2>
+            <p class="mt-1 break-words text-slate-600">{{ user.email }}</p>
+            <p class="mt-1 text-xs text-slate-500">Adres e-mail konta</p>
+          </div>
+          @if (!editingName()) {
+            <button
+              #editNameButton
+              type="button"
+              class="me-edit-profile ml-auto shrink-0 text-sm font-semibold text-[#51477f] underline"
+              (click)="editName()"
+            >
+              Edytuj profil
+            </button>
           }
-          <div class="mt-3 flex gap-3">
-            <button
-              type="submit"
-              class="rounded-lg bg-lime-300 px-4 py-2 font-semibold text-stone-950 disabled:opacity-50"
-              [disabled]="savingName()"
-            >
-              Zapisz
-            </button>
+        </div>
+        @if (profileImageError()) {
+          <p role="alert" class="mt-3 text-sm text-red-700">{{ profileImageError() }}</p>
+        }
+        @if (profileImageMessage()) {
+          <p role="status" class="mt-3 text-sm text-slate-600">{{ profileImageMessage() }}</p>
+        }
+        <div class="mt-3 flex flex-wrap gap-3 pl-0 sm:pl-[5.5rem]">
+          <label class="me-profile-image-action">
+            {{ profileImageSaving() ? 'Zapisywanie…' : 'Zmień zdjęcie' }}
+            <input
+              type="file"
+              accept="image/jpeg,image/png"
+              [disabled]="profileImageSaving()"
+              (change)="uploadProfileImage($event)"
+            />
+          </label>
+          @if (user.profileImageKey) {
             <button
               type="button"
-              class="rounded-lg px-4 py-2 text-white underline"
-              [disabled]="savingName()"
-              (click)="editingName.set(false)"
+              class="me-profile-image-action"
+              [disabled]="profileImageSaving()"
+              (click)="removeProfileImage()"
             >
-              Anuluj
+              Usuń zdjęcie
             </button>
-          </div>
-        </form>
-      } @else {
-        <button
-          type="button"
-          class="mt-5 text-sm font-semibold text-lime-300 underline"
-          (click)="editName()"
-        >
-          Zmień nazwę wyświetlaną
-        </button>
+          }
+          <a routerLink="/my-dogs" class="me-profile-image-action">Zarządzaj psami</a>
+        </div>
+        @if (editingName()) {
+          <form class="mt-6 max-w-md" (ngSubmit)="saveName()">
+            <label for="displayName" class="block text-sm font-semibold">Nazwa wyświetlana</label>
+            <input
+              #nameInput
+              id="displayName"
+              name="displayName"
+              [(ngModel)]="displayName"
+              (ngModelChange)="nameInvalid.set(false); nameError.set('')"
+              [readonly]="savingName()"
+              [attr.aria-invalid]="nameInvalid() ? 'true' : null"
+              [attr.aria-describedby]="nameError() ? 'display-name-error' : 'display-name-hint'"
+              minlength="2"
+              maxlength="100"
+              required
+              class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"
+            />
+            <p id="display-name-hint" class="mt-1 text-xs text-slate-500">
+              Od 2 do 100 znaków. Ta nazwa jest widoczna przy Twoich publikacjach.
+            </p>
+            @if (nameError()) {
+              <p id="display-name-error" role="alert" class="mt-2 text-sm text-red-700">
+                {{ nameError() }}
+              </p>
+            }
+            <div class="mt-3 flex gap-3">
+              <button
+                type="submit"
+                class="barkly-button aria-disabled:opacity-50"
+                [attr.aria-disabled]="savingName()"
+              >
+                {{ savingName() ? 'Zapisywanie…' : 'Zapisz' }}
+              </button>
+              <button
+                type="button"
+                class="barkly-button-secondary"
+                [disabled]="savingName()"
+                (click)="closeNameEditor()"
+              >
+                Anuluj
+              </button>
+            </div>
+          </form>
+        }
+        @if (nameMessage()) {
+          <p role="status" class="mt-3 text-sm text-slate-600">{{ nameMessage() }}</p>
+        }
+      </div>
+      @if (invitations().length || invitationError()) {
+        <section class="barkly-card mt-8 p-6" aria-labelledby="access-invitations">
+          <h2 id="access-invitations" class="text-xl font-semibold">Zaproszenia do współpracy</h2>
+          @if (invitationError()) {
+            <p role="alert" class="mt-2 text-red-700">
+              {{ invitationError() }}
+              @if (invitationLoadError()) {
+                <button
+                  type="button"
+                  class="font-semibold underline"
+                  [disabled]="invitationsLoading() || invitationBusy()"
+                  (click)="loadInvitations()"
+                >
+                  Spróbuj ponownie
+                </button>
+              }
+            </p>
+          }
+          @for (invitation of invitations(); track invitation.type + invitation.id) {
+            <div class="me-invitation mt-3 flex flex-wrap items-center gap-3 rounded-lg border p-3">
+              <span class="flex-1"
+                >{{
+                  invitation.type === 'DOG' ? 'Współopieka nad psem' : 'Współzarządzanie szkołą'
+                }}: {{ invitation.resourceName }}</span
+              >
+              <button
+                type="button"
+                class="barkly-button"
+                [disabled]="invitationBusy()"
+                (click)="respond(invitation, true)"
+              >
+                Przyjmij
+              </button>
+              <button
+                type="button"
+                class="rounded border px-3 py-2"
+                [disabled]="invitationBusy()"
+                (click)="respond(invitation, false)"
+              >
+                Odrzuć
+              </button>
+            </div>
+          }
+        </section>
       }
-    </div>
-    @if (invitations().length || invitationError()) {
-      <section class="barkly-card mt-8 p-6" aria-labelledby="access-invitations">
-        <h2 id="access-invitations" class="text-xl font-semibold">Zaproszenia do współpracy</h2>
-        @if (invitationError()) {
-          <p role="alert" class="mt-2 text-red-700">{{ invitationError() }}</p>
-        }
-        @for (invitation of invitations(); track invitation.type + invitation.id) {
-          <div class="mt-3 flex flex-wrap items-center gap-3 rounded-lg border p-3">
-            <span class="flex-1"
-              >{{ invitation.type === 'DOG' ? 'Współopieka nad psem' : 'Współzarządzanie szkołą' }}:
-              {{ invitation.resourceName }}</span
-            >
-            <button
-              type="button"
-              class="barkly-button"
-              [disabled]="invitationBusy()"
-              (click)="respond(invitation, true)"
-            >
-              Przyjmij
-            </button>
-            <button
-              type="button"
-              class="rounded border px-3 py-2"
-              [disabled]="invitationBusy()"
-              (click)="respond(invitation, false)"
-            >
-              Odrzuć
-            </button>
+      <div class="me-overview">
+        <section class="me-panel" aria-labelledby="my-dogs-title">
+          <div class="me-panel-heading">
+            <h2 #dogsTitle id="my-dogs-title" tabindex="-1">Moje psy</h2>
+            <a routerLink="/my-dogs">Zarządzaj psami →</a>
           </div>
-        }
-      </section>
-    }
-    <div class="mt-8 grid gap-5 sm:grid-cols-2">
-      <a routerLink="/me/calendar" class="barkly-card group p-6 sm:col-span-2">
-        <div class="flex items-start justify-between gap-4">
+          @if (dogsLoading()) {
+            <p role="status">Ładujemy Twoje psy…</p>
+          } @else if (dogsError()) {
+            <app-retry-notice
+              message="Nie udało się pobrać psów."
+              (retry)="dogsTitle.focus(); loadDogs()"
+            />
+          } @else {
+            @for (dog of dogs().slice(0, 3); track dog.id) {
+              <a class="me-row" [routerLink]="['/dogs', dog.id]">
+                <span class="me-dog-avatar" aria-hidden="true"
+                  ><app-icon name="paw" />
+                  @if (dog.images[0]; as image) {
+                    <img
+                      [src]="dogImageUrl(image.id)"
+                      alt=""
+                      loading="lazy"
+                      (error)="$any($event.target).hidden = true"
+                    />
+                  }
+                </span>
+                <span
+                  ><strong>{{ dog.name }}</strong
+                  ><small>{{ dog.breed || 'Profil psa' }}</small></span
+                >
+                <span aria-hidden="true">→</span>
+              </a>
+            } @empty {
+              <p>
+                Nie masz jeszcze profilu psa.
+                <a routerLink="/my-dogs" [queryParams]="{ new: '1' }">Dodaj psa →</a>
+              </p>
+            }
+            @if (dogs().length > 3) {
+              <a class="me-view-all" routerLink="/my-dogs"
+                >Zobacz wszystkie psy ({{ dogs().length }}) →</a
+              >
+            }
+          }
+        </section>
+        <section class="me-panel" aria-labelledby="my-bookings-title">
+          <div class="me-panel-heading">
+            <div>
+              <h2 #bookingsTitle id="my-bookings-title" tabindex="-1">Twoje najbliższe zajęcia</h2>
+              <p class="mt-1 text-sm font-normal text-slate-500">
+                Zajęcia, na które zapisane są Twoje psy.
+              </p>
+            </div>
+            <a routerLink="/me/calendar">Pełny kalendarz →</a>
+          </div>
+          @if (bookingsLoading()) {
+            <p role="status">Ładujemy rezerwacje…</p>
+          } @else if (bookingsError()) {
+            <app-retry-notice
+              message="Nie udało się pobrać rezerwacji."
+              (retry)="bookingsTitle.focus(); loadBookings()"
+            />
+          } @else {
+            @for (booking of bookings(); track booking.bookingId) {
+              <a class="me-row" [routerLink]="['/trainings', booking.trainingId]">
+                <time class="me-date" [attr.datetime]="booking.startAt"
+                  ><strong>{{ booking.startAt | date: 'dd' }}</strong
+                  ><small>{{ booking.startAt | date: 'MM.yyyy' }}</small></time
+                >
+                <span
+                  ><strong>{{ booking.trainingTitle }}</strong
+                  ><small
+                    >{{ booking.startAt | date: 'HH:mm' }} · {{ booking.dogName }} ·
+                    {{
+                      booking.status === 'PENDING'
+                        ? 'oczekuje na potwierdzenie'
+                        : booking.status === 'DECLINED'
+                          ? 'zgłoszenie odrzucone'
+                          : 'potwierdzono'
+                    }}</small
+                  ></span
+                ><span aria-hidden="true">→</span>
+              </a>
+            } @empty {
+              <p>
+                Nie masz jeszcze zaplanowanych zajęć.
+                <a routerLink="/trainings">Znajdź zajęcia →</a>
+              </p>
+            }
+          }
+        </section>
+      </div>
+      <section class="me-stories" aria-labelledby="me-stories-title">
+        <div class="me-panel-heading">
           <div>
-            <p class="barkly-eyebrow">Twój rytm</p>
-            <h2 class="mt-3 text-2xl font-semibold">Kalendarz treningów</h2>
-            <p class="mt-2 text-stone-600">
-              Sprawdź, co macie zaplanowane na dziś, i wróć do poprzednich spotkań.
+            <h2 #storiesTitle id="me-stories-title" tabindex="-1">Publikacje Twoich psów</h2>
+            <p class="mt-1 text-sm font-normal text-slate-500">
+              Te same wpisy, które pojawiają się w społeczności.
             </p>
           </div>
-          <span
-            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-2xl"
-            >◷</span
-          >
+          <a routerLink="/community">Społeczność →</a>
         </div>
-        <span class="mt-5 inline-block font-semibold text-emerald-800 group-hover:translate-x-1"
-          >Otwórz kalendarz →</span
-        >
-      </a>
-      <a routerLink="/my-dogs" class="barkly-card group p-6"
-        ><p class="barkly-eyebrow">Twój profil</p>
-        <h2 class="mt-3 text-2xl font-semibold">Moje psy</h2>
-        <p class="mt-2 text-stone-600">Dodawaj profile i zdjęcia swoich psiaków.</p>
-        <span class="mt-5 inline-block font-semibold text-emerald-800 group-hover:translate-x-1"
-          >Zarządzaj →</span
-        ></a
-      >
-      <a routerLink="/my-school" class="barkly-card group p-6"
-        ><p class="barkly-eyebrow">Twoja organizacja</p>
-        <h2 class="mt-3 text-2xl font-semibold">Moje szkoły</h2>
-        <p class="mt-2 text-stone-600">Uzupełniaj profil, publikuj artykuły i rozwijaj ofertę.</p>
-        <span class="mt-5 inline-block font-semibold text-emerald-800 group-hover:translate-x-1"
-          >Zarządzaj →</span
-        ></a
-      >
-      @if (canManageSchools()) {
-        <a routerLink="/trainings" class="barkly-card group p-6"
-          ><p class="barkly-eyebrow">Oferta</p>
-          <h2 class="mt-3 text-2xl font-semibold">Treningi</h2>
-          <p class="mt-2 text-stone-600">Dodawaj i aktualizuj zajęcia dla swoich szkół.</p>
-          <span class="mt-5 inline-block font-semibold text-emerald-800 group-hover:translate-x-1"
-            >Otwórz treningi →</span
-          ></a
-        >
-      }
-      <a routerLink="/news" class="barkly-card group p-6"
-        ><p class="barkly-eyebrow">Inspiracje</p>
-        <h2 class="mt-3 text-2xl font-semibold">Artykuły</h2>
-        <p class="mt-2 text-stone-600">Czytaj najnowsze informacje od szkół Barkly.</p>
-        <span class="mt-5 inline-block font-semibold text-emerald-800 group-hover:translate-x-1"
-          >Przeglądaj →</span
-        ></a
-      >
-    </div>
-    <section class="mt-12">
+        @if (storiesLoading()) {
+          <p role="status">Ładujemy Twoje historie…</p>
+        } @else if (storiesError()) {
+          <app-retry-notice
+            message="Nie udało się pobrać historii."
+            (retry)="storiesTitle.focus(); loadStories()"
+          />
+        } @else {
+          @for (story of myStories().slice(0, 3); track story.id) {
+            <a class="me-story" routerLink="/community" [fragment]="'post-' + story.id">
+              @if (story.hasImage && !failedStoryImages().has(story.id)) {
+                <img
+                  [src]="storyImageUrl(story.id)"
+                  alt=""
+                  loading="lazy"
+                  (error)="storyImageFailed(story.id)"
+                />
+              } @else {
+                <span class="me-story-placeholder"><app-icon name="paw" /></span>
+              }
+              <span class="me-story-copy"
+                ><strong>{{ story.dogName }}</strong
+                ><small>{{ story.publishedAt | date: 'dd.MM.yyyy' }}</small
+                ><span>{{ story.content }}</span></span
+              >
+              <span class="me-story-arrow" aria-hidden="true">→</span>
+            </a>
+          } @empty {
+            <p>
+              Nie masz jeszcze swoich historii.
+              <a routerLink="/community">Podziel się pierwszą →</a>
+            </p>
+          }
+        }
+      </section>
+      <section class="me-quick" aria-labelledby="quick-actions-title">
+        <h2 id="quick-actions-title">Ustawienia i skróty</h2>
+        <p class="mt-1 text-sm text-slate-500">
+          Zarządzaj kontem, psami, kalendarzem i powiadomieniami.
+        </p>
+        <div>
+          <a routerLink="/me/calendar"
+            ><app-icon name="calendar" /><span>Kalendarz i zajęcia</span></a
+          >
+          <a routerLink="/me/notifications"><app-icon name="bell" /><span>Powiadomienia</span></a>
+          <a routerLink="/me/subscriptions"><app-icon name="school" /><span>Subskrypcje</span></a>
+          <a routerLink="/my-dogs"><app-icon name="paw" /><span>Zarządzaj psami</span></a>
+          <a routerLink="/me/access"><app-icon name="people" /><span>Wspólny dostęp</span></a>
+          <a routerLink="/trainings"><app-icon name="calendar" /><span>Znajdź zajęcia</span></a>
+          <a routerLink="/community"><app-icon name="people" /><span>Społeczność</span></a>
+          <a routerLink="/news"><app-icon name="article" /><span>Artykuły</span></a>
+          @if (canManageSchools()) {
+            <a routerLink="/school-dashboard"><app-icon name="school" /><span>Moja szkoła</span></a>
+          }
+        </div>
+      </section>
+    }
+    <section [class.mt-12]="!savedOnly" id="ulubione">
       <div
         class="mb-5 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-end sm:gap-4"
       >
         <div>
           <p class="barkly-eyebrow">Zapisane na później</p>
-          <h2 class="mt-2 text-3xl font-semibold tracking-tight">Ulubione</h2>
+          @if (savedOnly) {
+            <h1 class="mt-2 text-3xl font-semibold tracking-tight">Zapisane</h1>
+            <p class="mt-2 text-slate-600">Twoje zapisane zajęcia, szkoły i artykuły.</p>
+          } @else {
+            <h2 class="mt-2 text-3xl font-semibold tracking-tight">Ulubione</h2>
+          }
         </div>
-        <span class="text-sm text-stone-500">Zapisane w tej przeglądarce</span>
+        <span class="text-sm text-slate-500">Zapisane na Twoim koncie</span>
       </div>
-      @if (favoriteSchools().length || favoriteTrainings().length || favoriteArticles().length) {
+      <div #favoriteFilters class="me-favorite-filters" role="group" aria-label="Rodzaj ulubionych">
+        <button
+          type="button"
+          [class.is-active]="favoriteKind() === 'all'"
+          [attr.aria-pressed]="favoriteKind() === 'all'"
+          (click)="favoriteKind.set('all')"
+        >
+          Wszystkie
+        </button>
+        <button
+          type="button"
+          [class.is-active]="favoriteKind() === 'trainings'"
+          [attr.aria-pressed]="favoriteKind() === 'trainings'"
+          (click)="favoriteKind.set('trainings')"
+        >
+          Zajęcia
+        </button>
+        <button
+          type="button"
+          [class.is-active]="favoriteKind() === 'schools'"
+          [attr.aria-pressed]="favoriteKind() === 'schools'"
+          (click)="favoriteKind.set('schools')"
+        >
+          Szkoły
+        </button>
+        <button
+          type="button"
+          [class.is-active]="favoriteKind() === 'articles'"
+          [attr.aria-pressed]="favoriteKind() === 'articles'"
+          (click)="favoriteKind.set('articles')"
+        >
+          Artykuły
+        </button>
+      </div>
+      @for (category of activeFavoriteCategories(); track category.key) {
+        @let state = favoriteState()[category.key];
+        @if (state.loading && state.total === 0) {
+          <p role="status">Ładujemy zapisane treści. Kategoria: {{ category.label }}.</p>
+        }
+        @if (state.failedPage === 0) {
+          <div class="my-3" role="group" [attr.aria-label]="category.label">
+            <app-retry-notice
+              [message]="'Nie udało się pobrać zapisanych ' + category.noun + '.'"
+              (retry)="loadMoreFavorites(category.key)"
+            />
+          </div>
+        }
+      }
+
+      @if (hasVisibleFavorites()) {
         <div class="grid gap-4 md:grid-cols-2">
-          @for (school of favoriteSchools(); track school.id) {
-            <a [routerLink]="['/schools', school.slug]" class="barkly-card group p-5"
-              ><p class="barkly-eyebrow">Szkoła</p>
-              <h3 class="mt-2 text-xl font-semibold">{{ school.name }}</h3>
-              <p class="mt-1 text-stone-600">{{ school.address }}</p>
-              <span class="mt-4 inline-block text-sm font-semibold text-emerald-800"
-                >Otwórz →</span
-              ></a
-            >
+          @for (
+            school of favoriteKind() === 'all' || favoriteKind() === 'schools'
+              ? visibleFavoriteSchools()
+              : [];
+            track school.id
+          ) {
+            <article class="barkly-card me-favorite-entry">
+              <a [routerLink]="['/schools', school.slug]" class="me-favorite-card">
+                <span class="me-favorite-image">
+                  @if (school.profileImageKey || school.images?.[0]?.imageKey; as key) {
+                    @if (!failedFavoriteImages().has('school:' + school.id)) {
+                      <img
+                        [src]="favoriteImageUrl(key)"
+                        alt=""
+                        loading="lazy"
+                        (error)="favoriteImageFailed('school:' + school.id)"
+                      />
+                    } @else {
+                      <app-icon name="school" />
+                    }
+                  } @else {
+                    <app-icon name="school" />
+                  }
+                </span>
+                <div class="me-favorite-copy">
+                  <p class="barkly-eyebrow">Szkoła</p>
+                  <h3 class="mt-2 text-xl font-semibold">{{ school.name }}</h3>
+                  <p class="mt-1 text-slate-600">{{ school.address }}</p>
+                  <span class="mt-4 inline-block text-sm font-semibold text-[#51477f]"
+                    >Otwórz →</span
+                  >
+                </div></a
+              >
+              @if (favorites.loaded()) {
+                <button
+                  #removeSchool
+                  type="button"
+                  class="me-favorite-remove"
+                  [attr.aria-label]="'Usuń z ulubionych: ' + school.name"
+                  (click)="removeFavorite('school', school.id, removeSchool)"
+                >
+                  Usuń <span class="sr-only">z ulubionych</span>
+                </button>
+              }
+            </article>
           }
-          @for (training of favoriteTrainings(); track training.id) {
-            <a [routerLink]="['/trainings', training.id]" class="barkly-card group p-5"
-              ><p class="barkly-eyebrow">Trening</p>
-              <h3 class="mt-2 text-xl font-semibold">{{ training.title }}</h3>
-              <p class="mt-1 text-stone-600">
-                {{ training.trainerName }} · {{ trainingPriceLabel(training) }}
+          @for (
+            training of favoriteKind() === 'all' || favoriteKind() === 'trainings'
+              ? visibleFavoriteTrainings()
+              : [];
+            track training.id
+          ) {
+            <article class="barkly-card me-favorite-entry">
+              <a [routerLink]="['/trainings', training.id]" class="me-favorite-card">
+                <span class="me-favorite-image">
+                  @if (
+                    training.imageKey && !failedFavoriteImages().has('training:' + training.id)
+                  ) {
+                    <img
+                      [src]="favoriteImageUrl(training.imageKey)"
+                      alt=""
+                      loading="lazy"
+                      (error)="favoriteImageFailed('training:' + training.id)"
+                    />
+                  } @else {
+                    <app-icon name="calendar" />
+                  }
+                </span>
+                <div class="me-favorite-copy">
+                  <p class="barkly-eyebrow">Trening</p>
+                  <h3 class="mt-2 text-xl font-semibold">{{ training.title }}</h3>
+                  <p class="mt-1 text-slate-600">
+                    {{ training.trainerName }} · {{ trainingPriceLabel(training) }}
+                  </p>
+                  <span class="mt-4 inline-block text-sm font-semibold text-[#51477f]"
+                    >Otwórz →</span
+                  >
+                </div></a
+              >
+              @if (favorites.loaded()) {
+                <button
+                  #removeTraining
+                  type="button"
+                  class="me-favorite-remove"
+                  [attr.aria-label]="'Usuń z ulubionych: ' + training.title"
+                  (click)="removeFavorite('training', training.id, removeTraining)"
+                >
+                  Usuń <span class="sr-only">z ulubionych</span>
+                </button>
+              }
+            </article>
+          }
+          @for (
+            article of favoriteKind() === 'all' || favoriteKind() === 'articles'
+              ? visibleFavoriteArticles()
+              : [];
+            track article.id
+          ) {
+            <article class="barkly-card me-favorite-entry">
+              <a [routerLink]="['/news', article.id]" class="me-favorite-card">
+                <span class="me-favorite-image">
+                  @if (articleImage(article.content); as image) {
+                    @if (!failedFavoriteImages().has('article:' + article.id)) {
+                      <img
+                        [src]="image"
+                        alt=""
+                        loading="lazy"
+                        (error)="favoriteImageFailed('article:' + article.id)"
+                      />
+                    } @else {
+                      <app-icon name="article" />
+                    }
+                  } @else {
+                    <app-icon name="article" />
+                  }
+                </span>
+                <div class="me-favorite-copy">
+                  <p class="barkly-eyebrow">Artykuł · {{ article.schoolName }}</p>
+                  <h3 class="mt-2 text-xl font-semibold">{{ article.title }}</h3>
+                  <span class="mt-4 inline-block text-sm font-semibold text-[#51477f]"
+                    >Czytaj →</span
+                  >
+                </div></a
+              >
+              @if (favorites.loaded()) {
+                <button
+                  #removeArticle
+                  type="button"
+                  class="me-favorite-remove"
+                  [attr.aria-label]="'Usuń z ulubionych: ' + article.title"
+                  (click)="removeFavorite('article', article.id, removeArticle)"
+                >
+                  Usuń <span class="sr-only">z ulubionych</span>
+                </button>
+              }
+            </article>
+          }
+        </div>
+      } @else if (favoritesSettled()) {
+        @if (favoriteKind() !== 'all') {
+          <p class="me-empty-filter">Nie masz jeszcze ulubionych w tej kategorii.</p>
+        } @else {
+          <div class="rounded-2xl border border-dashed border-slate-300 p-8 text-slate-600">
+            <p class="font-semibold text-slate-900">Nie masz jeszcze ulubionych.</p>
+            <p class="mt-1">
+              Użyj ikony zakładki przy szkole, treningu lub artykule, aby wrócić do nich tutaj.
+            </p>
+          </div>
+        }
+      }
+      @for (category of activeFavoriteCategories(); track category.key) {
+        @let state = favoriteState()[category.key];
+        @if (state.failedPage !== 0 && (state.page + 1) * favoritePageSize < state.total) {
+          <div class="mt-4">
+            @if (state.failedPage !== null) {
+              <p [id]="'saved-error-' + category.key" role="alert" class="mb-2 text-red-700">
+                Nie udało się pobrać kolejnych zapisanych {{ category.noun }}.
               </p>
-              <span class="mt-4 inline-block text-sm font-semibold text-emerald-800"
-                >Otwórz →</span
-              ></a
+            }
+            <button
+              type="button"
+              class="barkly-button-secondary aria-disabled:opacity-50"
+              [attr.aria-disabled]="state.loading"
+              [attr.aria-busy]="state.loading"
+              [attr.aria-describedby]="
+                state.failedPage === null ? null : 'saved-error-' + category.key
+              "
+              (click)="loadMoreFavorites(category.key)"
             >
-          }
-          @for (article of favoriteArticles(); track article.id) {
-            <a routerLink="/news" class="barkly-card group p-5"
-              ><p class="barkly-eyebrow">Artykuł · {{ article.schoolName }}</p>
-              <h3 class="mt-2 text-xl font-semibold">{{ article.title }}</h3>
-              <span class="mt-4 inline-block text-sm font-semibold text-emerald-800"
-                >Czytaj →</span
-              ></a
-            >
-          }
-        </div>
-      } @else {
-        <div class="rounded-2xl border border-dashed border-stone-300 p-8 text-stone-600">
-          <p class="font-semibold text-stone-900">Nie masz jeszcze ulubionych.</p>
-          <p class="mt-1">
-            Użyj gwiazdki przy szkole, treningu lub artykule, aby wrócić do nich tutaj.
-          </p>
-        </div>
+              {{
+                (state.loading
+                  ? 'Ładowanie '
+                  : state.failedPage !== null
+                    ? 'Ponów pobieranie '
+                    : 'Więcej ') + category.noun
+              }}
+            </button>
+          </div>
+        }
       }
     </section>
   </section>

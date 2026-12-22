@@ -8,21 +8,28 @@
 }
 .profile-editor-toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.3rem;
   padding: 0.45rem;
   border: 1px solid #d6d3d1;
   border-bottom: 0;
   border-radius: 0.75rem 0.75rem 0 0;
-  background: #f8faf7;
+  background: #f8f6fb;
 }
 .profile-editor-toolbar button {
   min-width: 2.25rem;
   min-height: 2.25rem;
   border-radius: 0.4rem;
-  color: #244b39;
+  color: #51477f;
 }
 .profile-editor-toolbar button:hover {
-  background: #dceee0;
+  background: #f0edf7;
+}
+.profile-editor-toolbar button:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #a69acb;
+  outline-offset: 2px;
+  position: relative;
 }
 .profile-editor-toolbar button:disabled {
   opacity: 0.4;

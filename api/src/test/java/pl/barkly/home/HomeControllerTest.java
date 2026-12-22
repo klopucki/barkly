@@ -34,11 +34,36 @@ class HomeControllerTest {
         when(trainings.findUpcomingForManagedSchools(eq(42L), any(), eq(PageRequest.of(0, 4))))
                 .thenReturn(List.of(training));
 
-        var result = new HomeController(bookings, trainings, users, schools, access).summary();
+        var result = new HomeController(bookings, trainings, users, schools, access).summary(null);
 
         assertThat(result.schoolTrainings()).containsExactly(training);
         verify(bookings).findUpcomingForAccessibleDogs(eq(42L), any(), eq(PageRequest.of(0, 4)));
         verify(bookings).findRecentForManagedSchools(eq(42L), any(), eq(PageRequest.of(0, 4)));
         verify(trainings).findUpcomingForManagedSchools(eq(42L), any(), eq(PageRequest.of(0, 4)));
+    }
+
+    @Test
+    void selectedSchoolIsAppliedBeforeLimits() {
+        var bookings = mock(BookingRepository.class);
+        var trainings = mock(TrainingRepository.class);
+        var users = mock(UserService.class);
+        var user = mock(UserEntity.class);
+        when(users.currentUser()).thenReturn(user);
+        when(user.getId()).thenReturn(42L);
+        var controller =
+                new HomeController(
+                        bookings,
+                        trainings,
+                        users,
+                        mock(SchoolRepository.class),
+                        mock(SharedAccessService.class));
+
+        controller.summary(7L);
+
+        verify(bookings)
+                .findRecentForManagedSchool(eq(42L), eq(7L), any(), eq(PageRequest.of(0, 4)));
+        verify(trainings)
+                .findUpcomingForManagedSchool(eq(42L), eq(7L), any(), eq(PageRequest.of(0, 4)));
+        verify(trainings, never()).findUpcomingForManagedSchools(anyLong(), any(), any());
     }
 }

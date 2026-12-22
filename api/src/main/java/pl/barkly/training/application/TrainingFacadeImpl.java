@@ -40,6 +40,12 @@ class TrainingFacadeImpl implements TrainingFacade {
     }
 
     @Override
+    public List<TrainingResponse> findSchoolSchedule(
+            Long schoolId, java.time.LocalDateTime from, java.time.LocalDateTime to) {
+        return trainingQueryService.findSchoolSchedule(schoolId, from, to);
+    }
+
+    @Override
     public TrainingResponse findTraining(Long id) {
         return trainingQueryService.findById(id);
     }
@@ -51,13 +57,32 @@ class TrainingFacadeImpl implements TrainingFacade {
 
     @Override
     public PageResponse<TrainingResponse> searchTrainings(
-            String query, int page, int size, boolean favoritesOnly) {
-        return trainingQueryService.search(query, page, size, favoritesOnly);
+            String query,
+            int page,
+            int size,
+            boolean favoritesOnly,
+            boolean favoriteSchoolsOnly,
+            boolean subscribedSchoolsOnly,
+            boolean upcomingOnly) {
+        return trainingQueryService.search(
+                query,
+                page,
+                size,
+                favoritesOnly,
+                favoriteSchoolsOnly,
+                subscribedSchoolsOnly,
+                upcomingOnly);
     }
 
     @Override
-    public TrainingResponse updateTraining(Long id, TrainingCreateRequest request) {
-        return trainingCommandService.update(id, request);
+    public PageResponse<TrainingResponse> findCommunityTrainings(int page, int size) {
+        return trainingQueryService.findCommunityFeed(page, size);
+    }
+
+    @Override
+    public TrainingResponse updateTraining(
+            Long id, TrainingCreateRequest request, boolean allFuture, boolean wholeSeries) {
+        return trainingCommandService.update(id, request, allFuture, wholeSeries);
     }
 
     @Override
@@ -71,13 +96,18 @@ class TrainingFacadeImpl implements TrainingFacade {
     }
 
     @Override
-    public void deleteTraining(Long id) {
-        trainingCommandService.deleteTraining(id);
+    public void deleteTraining(Long id, boolean allFuture, boolean wholeSeries, String message) {
+        trainingCommandService.deleteTraining(id, allFuture, wholeSeries, message);
     }
 
     @Override
     public void deleteBooking(Long id) {
         bookingCommandService.deleteBooking(id);
+    }
+
+    @Override
+    public void deleteBookingAsManager(Long id) {
+        bookingCommandService.deleteBookingAsManager(id);
     }
 
     @Override
@@ -88,6 +118,11 @@ class TrainingFacadeImpl implements TrainingFacade {
     @Override
     public BookingResponse quickBookTraining(Long trainingId, Long dogId) {
         return bookingCommandService.quickBook(trainingId, dogId);
+    }
+
+    @Override
+    public BookingResponse decideBooking(Long bookingId, String status) {
+        return bookingCommandService.decideBooking(bookingId, status);
     }
 
     @Override

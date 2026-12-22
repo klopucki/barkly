@@ -1,4 +1,13 @@
-import { Component, output } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 export interface BookingFormValue {
@@ -16,8 +25,14 @@ export interface BookingFormValue {
 export class BookingForm {
   bookingSubmitted = output<BookingFormValue>();
   cancelled = output<void>();
+  saving = input(false);
+  ownerName = input('');
+  email = input('');
+  initialValue = input<BookingFormValue>();
 
   private readonly fb = new FormBuilder();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   bookingForm = this.fb.nonNullable.group({
     ownerName: [
@@ -42,25 +57,49 @@ export class BookingForm {
     notes: ['', [Validators.maxLength(1000)]],
   });
 
+  constructor() {
+    effect(() => {
+      const initialValue = this.initialValue();
+      if (initialValue) {
+        this.bookingForm.setValue(initialValue);
+        this.bookingForm.markAsDirty();
+        return;
+      }
+      const ownerName = this.bookingForm.controls.ownerName;
+      const email = this.bookingForm.controls.email;
+      if (ownerName.pristine && this.ownerName()) ownerName.setValue(this.ownerName());
+      if (email.pristine && this.email()) email.setValue(this.email());
+    });
+  }
+
   submitBooking(): void {
+    if (this.saving()) return;
+    const { ownerName, email, dogName } = this.bookingForm.getRawValue();
+    this.bookingForm.patchValue({
+      ownerName: ownerName.trim(),
+      email: email.trim(),
+      dogName: dogName.trim(),
+    });
     if (this.bookingForm.invalid) {
       this.bookingForm.markAllAsTouched();
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+        { injector: this.injector },
+      );
       return;
     }
 
     this.bookingSubmitted.emit(this.bookingForm.getRawValue());
-
-    this.bookingForm.reset({
-      ownerName: '',
-      email: '',
-      dogName: '',
-      notes: '',
-    });
   }
 
   hasError(controlName: string, errorCode: string): boolean {
     const control = this.bookingForm.get(controlName);
     return !!control && control.touched && control.hasError(errorCode);
+  }
+
+  invalid(controlName: 'ownerName' | 'email' | 'dogName' | 'notes'): boolean {
+    const control = this.bookingForm.controls[controlName];
+    return control.touched && control.invalid;
   }
 
   cancel(): void {

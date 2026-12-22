@@ -42,6 +42,9 @@ public class BookingEntity {
 
     private LocalDateTime deletedAt;
 
+    @Column(nullable = false)
+    private String status = "PENDING";
+
     protected BookingEntity() {}
 
     public BookingEntity(Long trainingId, BookingCreateRequest request) {
@@ -59,6 +62,14 @@ public class BookingEntity {
 
     public boolean isDeleted() {
         return deletedAt != null;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void decide(String status) {
+        this.status = status;
     }
 
     public BookingEntity(
@@ -80,8 +91,16 @@ public class BookingEntity {
         return dogId;
     }
 
+    public Long getUserId() {
+        return userId;
+    }
+
     public String getDogName() {
         return dogName;
+    }
+
+    public String getOwnerName() {
+        return ownerName;
     }
 
     public Long getId() {
@@ -90,6 +109,6 @@ public class BookingEntity {
 
     public BookingResponse toResponse() {
         return new BookingResponse(
-                id, trainingId, dogId, ownerName, email, dogName, notes, createdAt);
+                id, trainingId, dogId, ownerName, email, dogName, notes, createdAt, status);
     }
 }

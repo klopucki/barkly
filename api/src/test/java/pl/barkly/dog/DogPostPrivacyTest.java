@@ -50,10 +50,16 @@ class DogPostPrivacyTest {
     @Test
     void privatePostCommentsAndImageAreHiddenFromAnotherUser() {
         setup(DogVisibility.PRIVATE, other);
+        when(posts.findFeedByDogId(4L)).thenReturn(List.of(post));
         assertThat(service.feed()).isEmpty();
+        assertThat(service.feed(4L, false)).isEmpty();
         assertThatThrownBy(() -> service.comments(7L))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("404");
+        assertThatThrownBy(() -> service.reactionPeople(7L))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("404");
+        verify(reactions, never()).findAllByPost_Id(7L);
         assertThatThrownBy(() -> service.loadImage(7L))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("404");
@@ -61,10 +67,30 @@ class DogPostPrivacyTest {
     }
 
     @Test
+    void visiblePostShowsReactionNamesAndTypes() {
+        setup(DogVisibility.MEMBERS, other);
+        DogPostReactionEntity reaction = mock(DogPostReactionEntity.class);
+        when(reaction.getUser()).thenReturn(owner);
+        when(owner.getDisplayName()).thenReturn("Ala");
+        when(reaction.getReactionType()).thenReturn(PostReactionType.PAW);
+        when(reactions.findAllByPost_Id(7L)).thenReturn(List.of(reaction));
+
+        assertThat(service.reactionPeople(7L))
+                .singleElement()
+                .satisfies(
+                        person -> {
+                            assertThat(person.displayName()).isEqualTo("Ala");
+                            assertThat(person.reactionType()).isEqualTo(PostReactionType.PAW);
+                        });
+    }
+
+    @Test
     void ownerAndSignedInMembersCanSeeAllowedPostsAndImages() {
         setup(DogVisibility.PRIVATE, owner);
+        when(posts.findFeedByDogId(4L)).thenReturn(List.of(post));
         when(storage.load("private.jpg")).thenReturn(new ByteArrayResource(new byte[] {1}));
         assertThat(service.feed()).hasSize(1);
+        assertThat(service.feed(4L, false)).hasSize(1);
         assertThat(service.loadImage(7L)).isNotNull();
         when(users.currentUser()).thenReturn(other);
         when(users.optionalCurrentUser()).thenReturn(Optional.of(other));
@@ -72,6 +98,20 @@ class DogPostPrivacyTest {
         assertThat(service.feed()).hasSize(1);
         assertThat(service.comments(7L)).isEmpty();
         assertThat(service.loadImage(7L)).isNotNull();
+    }
+
+    @Test
+    void ownFeedReturnsOnlyCurrentUsersPostsWithVisibilityChecks() {
+        setup(DogVisibility.MEMBERS, other);
+        DogPostEntity ownPost = mock(DogPostEntity.class);
+        when(ownPost.getDog()).thenReturn(dog);
+        when(ownPost.getAuthor()).thenReturn(other);
+        when(ownPost.getId()).thenReturn(8L);
+        when(posts.findFeedByAuthorId(2L)).thenReturn(List.of(post, ownPost));
+        assertThat(service.feed(null, true)).hasSize(1);
+        verify(posts).findFeedByAuthorId(2L);
+        when(dog.getVisibility()).thenReturn(DogVisibility.PRIVATE);
+        assertThat(service.feed(null, true)).isEmpty();
     }
 
     @Test

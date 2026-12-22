@@ -16,6 +16,9 @@ import pl.barkly.training.persistence.TrainingRepository;
 import pl.barkly.user.UserService;
 import pl.barkly.user.access.SharedAccessService;
 
+import java.time.LocalDateTime;
+import java.util.Objects;
+
 @Service
 class BookingCommandService {
 
@@ -47,7 +50,9 @@ class BookingCommandService {
     @Transactional
     BookingResponse book(Long trainingId, BookingCreateRequest request) {
         TrainingEntity training =
-                trainingRepository.findByIdAndDeletedAtIsNull(trainingId).orElseThrow();
+                trainingRepository
+                        .findActiveForUpdate(trainingId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         int bookedCount = bookingRepository.countByTrainingIdAndDeletedAtIsNull(trainingId);
 
@@ -57,40 +62,82 @@ class BookingCommandService {
         BookingEntity booking = new BookingEntity(trainingId, request);
         booking.setUserId(user.getId());
         BookingEntity saved = bookingRepository.save(booking);
-        notifications.bookingConfirmed(user.getId(), saved, training);
-
+        notifyManager(saved, training, user.getId());
         return saved.toResponse();
     }
 
     @Transactional
     BookingResponse quickBook(Long trainingId, Long dogId) {
         TrainingEntity training =
-                trainingRepository.findByIdAndDeletedAtIsNull(trainingId).orElseThrow();
+                trainingRepository
+                        .findActiveForUpdate(trainingId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var user = users.currentUser();
         var dog =
                 dogs.findById(dogId)
                         .orElseThrow(
                                 () ->
                                         new ResponseStatusException(
-                                                HttpStatus.NOT_FOUND, "Dog not found"));
+                                                HttpStatus.NOT_FOUND,
+                                                "Nie znaleziono profilu psa."));
         if (!sharedAccess.canManageDog(dog, user))
             throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "You can only register your own dog");
+                    HttpStatus.FORBIDDEN, "Możesz zapisać tylko psa, którym się opiekujesz.");
         if (bookingRepository.existsByTrainingIdAndDogIdAndDeletedAtIsNull(trainingId, dogId))
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "This dog is already registered for this training");
+                    HttpStatus.CONFLICT, "Ten pies jest już zapisany na ten trening.");
         training.validateBooking(bookingRepository.countByTrainingIdAndDeletedAtIsNull(trainingId));
         var booking =
                 new BookingEntity(
                         trainingId, dogId, user.getDisplayName(), user.getEmail(), dog.getName());
         booking.setUserId(user.getId());
         var saved = bookingRepository.save(booking);
-        notifications.bookingConfirmed(user.getId(), saved, training);
+        notifyManager(saved, training, user.getId());
         return saved.toResponse();
+    }
+
+    private void notifyManager(BookingEntity booking, TrainingEntity training, Long requesterId) {
+        var school = schoolService.findEntityWithOwner(training.toResponse().schoolId());
+        sharedAccess.schoolManagerIds(school).stream()
+                .filter(managerId -> !managerId.equals(requesterId))
+                .forEach(managerId -> notifications.bookingRequested(managerId, booking, training));
+    }
+
+    @Transactional
+    BookingResponse decideBooking(Long bookingId, String status) {
+        if (!"CONFIRMED".equals(status) && !"DECLINED".equals(status))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nieprawidłowa decyzja.");
+        var booking =
+                bookingRepository
+                        .findById(bookingId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var training =
+                trainingRepository
+                        .findActiveForUpdate(booking.getTrainingId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var school = schoolService.findEntityWithOwner(training.toResponse().schoolId());
+        schoolService.requireManagementAccess(school);
+        if (booking.isDeleted()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (!"PENDING".equals(booking.getStatus()))
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Zgłoszenie zostało już rozpatrzone.");
+        booking.decide(status);
+        if (booking.getUserId() != null)
+            notifications.bookingDecision(booking.getUserId(), booking, training);
+        return booking.toResponse();
     }
 
     @Transactional
     void deleteBooking(Long id) {
+        deleteBooking(id, false);
+    }
+
+    @Transactional
+    void deleteBookingAsManager(Long id) {
+        deleteBooking(id, true);
+    }
+
+    private void deleteBooking(Long id, boolean byManager) {
         BookingEntity booking =
                 bookingRepository
                         .findById(id)
@@ -98,11 +145,39 @@ class BookingCommandService {
 
         TrainingEntity training =
                 trainingRepository
-                        .findByIdAndDeletedAtIsNull(booking.getTrainingId())
+                        .findActiveForUpdate(booking.getTrainingId())
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        schoolService.requireManagementAccess(
-                schoolService.findEntityWithOwner(training.toResponse().schoolId()));
+        var user = users.currentUser();
+        var school = schoolService.findEntityWithOwner(training.toResponse().schoolId());
+        boolean managesSchool = schoolService.canManage(school, user);
+        boolean ownsBooking = Objects.equals(booking.getUserId(), user.getId());
+        boolean managesBookedDog =
+                booking.getDogId() != null
+                        && dogs.findById(booking.getDogId())
+                                .map(dog -> sharedAccess.canManageDog(dog, user))
+                                .orElse(false);
+        if (byManager && !managesSchool)
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Nie możesz zarządzać tym treningiem.");
+        if (!byManager && !ownsBooking && !managesBookedDog)
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Możesz odwołać tylko własny zapis.");
+        if (booking.isDeleted()) return;
+        if (!byManager && !training.getStartAt().isAfter(LocalDateTime.now()))
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Nie można odwołać zapisu po rozpoczęciu treningu.");
 
+        if (byManager) {
+            if (booking.getUserId() != null)
+                notifications.bookingCancelledBySchool(booking.getUserId(), booking, training);
+        } else {
+            sharedAccess.schoolManagerIds(school).stream()
+                    .filter(managerId -> !managerId.equals(user.getId()))
+                    .forEach(
+                            managerId ->
+                                    notifications.bookingCancelledByParticipant(
+                                            managerId, booking, training));
+        }
         booking.softDelete();
     }
 }

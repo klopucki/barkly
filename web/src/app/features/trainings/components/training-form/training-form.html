@@ -1,23 +1,16 @@
 <form class="space-y-5" [formGroup]="form" (ngSubmit)="submit()">
-  <fieldset>
-    <legend class="mb-2 text-sm font-medium">Rodzaj wydarzenia</legend>
-    <div class="flex gap-2">
-      <button
-        type="button"
-        aria-pressed="true"
-        class="rounded-full border border-emerald-700 bg-emerald-50 px-4 py-2 text-emerald-900"
-      >
-        Trening
+  @if (schoolsLoading) {
+    <p role="status" class="text-sm text-slate-600">Ładujemy Twoje szkoły…</p>
+  } @else if (schoolsError) {
+    <p role="alert" class="text-sm text-red-700">
+      Nie udało się pobrać Twoich szkół.
+      <button type="button" class="font-semibold underline" (click)="loadSchools()">
+        Spróbuj ponownie
       </button>
-      <button
-        type="button"
-        disabled
-        class="cursor-not-allowed rounded-full border border-stone-200 bg-stone-50 px-4 py-2 text-stone-400"
-      >
-        Egzamin · wkrótce
-      </button>
-    </div>
-  </fieldset>
+    </p>
+  } @else if (!schools.length) {
+    <p role="alert" class="text-sm text-slate-700">Nie zarządzasz obecnie żadną szkołą.</p>
+  }
 
   @if (schoolId() === null && schools.length > 1) {
     <label class="block"
@@ -41,18 +34,160 @@
       placeholder="Np. Sobotni trening z Anią"
       formControlName="title"
       maxlength="200"
+      [attr.aria-invalid]="form.controls.title.touched && form.controls.title.invalid"
+      [attr.aria-describedby]="
+        form.controls.title.touched && form.controls.title.invalid ? 'training-title-error' : null
+      "
     />
   </label>
   @if (form.controls.title.touched && form.controls.title.invalid) {
-    <p role="alert" class="text-sm text-red-700">Podaj nazwę treningu (3–200 znaków).</p>
+    <p id="training-title-error" role="alert" class="text-sm text-red-700">
+      Podaj nazwę treningu (3–200 znaków).
+    </p>
   }
 
   <label class="block"
     ><span class="mb-1 block text-sm font-medium">Termin</span>
-    <input class="w-full rounded-lg border p-3" type="datetime-local" formControlName="startAt" />
+    <input
+      class="w-full rounded-lg border p-3"
+      type="datetime-local"
+      formControlName="startAt"
+      [attr.aria-invalid]="form.controls.startAt.touched && form.controls.startAt.invalid"
+      [attr.aria-describedby]="
+        form.controls.startAt.touched && form.controls.startAt.invalid
+          ? 'training-date-error'
+          : null
+      "
+    />
   </label>
   @if (form.controls.startAt.touched && form.controls.startAt.invalid) {
-    <p role="alert" class="text-sm text-red-700">Wybierz przyszłą datę i godzinę treningu.</p>
+    <p id="training-date-error" role="alert" class="text-sm text-red-700">
+      Wybierz przyszłą datę i godzinę treningu.
+    </p>
+  }
+
+  <label class="block">
+    <span class="mb-1 block text-sm font-medium">Czas trwania (minuty)</span>
+    <input
+      class="w-full rounded-lg border p-3"
+      type="number"
+      min="5"
+      max="1440"
+      step="5"
+      formControlName="durationMinutes"
+      placeholder="Np. 60"
+    />
+  </label>
+  @if (endTimeLabel) {
+    <p class="text-sm text-slate-600">Zakończenie: {{ endTimeLabel }}</p>
+  }
+  @if (form.controls.durationMinutes.touched && form.controls.durationMinutes.invalid) {
+    <p role="alert" class="text-sm text-red-700">Podaj czas od 5 do 1440 minut.</p>
+  }
+
+  @if (!editing) {
+    <section class="rounded-xl border border-[#ddd7ed] bg-[#f7f5fb] p-4">
+      <label class="block">
+        <span class="mb-1 block text-sm font-semibold">Powtarzanie terminu</span>
+        <select class="w-full rounded-lg border p-3" formControlName="repeatEveryWeeks">
+          <option [ngValue]="0">Nie powtarzaj</option>
+          <option [ngValue]="-1">Codziennie</option>
+          <option [ngValue]="1">Co tydzień</option>
+          <option [ngValue]="2">Co 2 tygodnie</option>
+          <option [ngValue]="4">Co 4 tygodnie</option>
+          <option [ngValue]="-2">Co miesiąc</option>
+          <option [ngValue]="-3">Niestandardowo</option>
+        </select>
+      </label>
+      @if (form.controls.repeatEveryWeeks.value !== 0) {
+        @if (form.controls.repeatEveryWeeks.value === -3) {
+          <label class="mt-3 block text-sm font-medium"
+            >Co ile tygodni
+            <input
+              class="w-full rounded-lg border p-3"
+              type="number"
+              min="1"
+              max="52"
+              [value]="customInterval"
+              (input)="customInterval = $any($event.target).valueAsNumber"
+            />
+          </label>
+          <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Dni tygodnia">
+            @for (day of weekdays; track $index) {
+              <button
+                type="button"
+                class="rounded-full border px-3 py-2 text-sm"
+                [class.bg-violet-200]="customDays.has($index)"
+                [attr.aria-pressed]="customDays.has($index)"
+                (click)="toggleWeekday($index)"
+              >
+                {{ day }}
+              </button>
+            }
+          </div>
+          <p class="mt-2 text-xs text-slate-600">Bez wyboru powtarzamy w dniu pierwszych zajęć.</p>
+        }
+        <label class="mt-3 block text-sm font-medium"
+          >Zakończenie cyklu
+          <select
+            class="w-full rounded-lg border p-3"
+            [value]="repeatEnd"
+            (change)="changeRepeatEnd($any($event.target).value)"
+          >
+            <option value="count">Po określonej liczbie terminów</option>
+            <option value="date">W wybranym dniu</option>
+          </select>
+        </label>
+        @if (repeatEnd === 'date') {
+          <label class="mt-3 block text-sm font-medium"
+            >Ostatni dzień cyklu
+            <input
+              class="w-full rounded-lg border p-3"
+              type="date"
+              [value]="repeatUntil"
+              (input)="repeatUntil = $any($event.target).value"
+            />
+          </label>
+        } @else {
+          <label class="mt-3 block">
+            <span class="mb-1 block text-sm font-medium">Liczba terminów w cyklu</span>
+            <input
+              class="w-full rounded-lg border p-3"
+              type="number"
+              min="2"
+              max="52"
+              step="1"
+              formControlName="repeatCount"
+              [attr.aria-invalid]="
+                form.controls.repeatCount.touched && form.controls.repeatCount.invalid
+              "
+              [attr.aria-describedby]="
+                form.controls.repeatCount.touched && form.controls.repeatCount.invalid
+                  ? 'training-repeat-count-error'
+                  : null
+              "
+            />
+          </label>
+          @if (form.controls.repeatCount.touched && form.controls.repeatCount.invalid) {
+            <p id="training-repeat-count-error" role="alert" class="mt-2 text-sm text-red-700">
+              Podaj całkowitą liczbę od 2 do 52 terminów.
+            </p>
+          }
+        }
+        @if (recurrenceInvalid) {
+          <p role="alert" class="mt-2 text-sm text-red-700">
+            Wybierz zakres obejmujący od 2 do 52 terminów.
+          </p>
+        } @else {
+          <p class="mt-2 text-sm font-semibold">
+            Liczba terminów: {{ recurrenceDates.length + 1 }}
+          </p>
+        }
+        <p class="mt-2 text-sm text-slate-600">
+          Utworzymy osobny termin na każdą datę, z własnymi zapisami i listą uczestników.
+        </p>
+      }
+    </section>
   }
 
   <div class="grid gap-3 sm:grid-cols-2">
@@ -99,7 +234,7 @@
       <input
         class="w-full rounded-lg border p-3"
         type="number"
-        min="1"
+        [min]="training()?.bookedCount ? training()!.bookedCount : 1"
         step="1"
         placeholder="Bez limitu"
         formControlName="capacity"
@@ -111,13 +246,19 @@
   }
   @if (form.controls.capacity.touched && form.controls.capacity.invalid) {
     <p role="alert" class="text-sm text-red-700">
-      Limit miejsc musi być dodatnią liczbą całkowitą.
+      @if (training() && training()!.bookedCount > 0) {
+        Limit miejsc nie może być mniejszy niż liczba zapisanych osób ({{
+          training()!.bookedCount
+        }}).
+      } @else {
+        Limit miejsc musi być dodatnią liczbą całkowitą.
+      }
     </p>
   }
 
-  <section class="rounded-xl border border-stone-200 p-4">
+  <section class="rounded-xl border border-slate-200 p-4">
     <h3 class="font-medium">
-      Miejsce treningu <span class="text-sm font-normal text-stone-500">(opcjonalnie)</span>
+      Miejsce treningu <span class="text-sm font-normal text-slate-500">(opcjonalnie)</span>
     </h3>
     <label class="mt-3 block"
       ><span class="mb-1 block text-sm font-medium">Adres lub wskazówki</span>
@@ -130,7 +271,7 @@
     </label>
     <button
       type="button"
-      class="mt-3 font-medium text-emerald-800 underline"
+      class="mt-3 font-medium text-[#51477f] underline"
       (click)="showMap = !showMap"
     >
       {{ showMap ? 'Ukryj mapę' : 'Wybierz miejsce na mapie' }}
@@ -146,17 +287,17 @@
       </div>
     }
     @if (form.controls.latitude.value !== null) {
-      <p class="mt-2 text-sm text-stone-600">
+      <p class="mt-2 text-sm text-slate-600">
         Zaznaczono punkt na mapie.
-        <button type="button" class="text-emerald-800 underline" (click)="clearLocation()">
+        <button type="button" class="text-[#51477f] underline" (click)="clearLocation()">
           Usuń punkt
         </button>
       </p>
     }
   </section>
-  <details class="rounded-xl border border-stone-200 p-4" [open]="!!training()?.description">
+  <details class="rounded-xl border border-slate-200 p-4" [open]="!!training()?.description">
     <summary class="cursor-pointer font-medium">
-      Dodaj opis i zdjęcie <span class="text-sm font-normal text-stone-500">(opcjonalnie)</span>
+      Dodaj opis i zdjęcie <span class="text-sm font-normal text-slate-500">(opcjonalnie)</span>
     </summary>
     <label class="mt-4 block"
       ><span class="mb-1 block text-sm font-medium">Opis</span>
@@ -187,34 +328,47 @@
         capture="environment"
         (change)="selectImage($event)"
     /></label>
-    <p class="mt-2 text-sm text-stone-500">JPG lub PNG · maks. 10 MB · minimum 640 × 480 px.</p>
+    <p class="mt-2 text-sm text-slate-500">JPG lub PNG · maks. 10 MB · minimum 640 × 480 px.</p>
     @if (imageError) {
       <p role="alert" class="text-sm text-red-700">{{ imageError }}</p>
     }
   </details>
   @if (editing && training()!.bookedCount > 0) {
     <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-      Na trening zapisano {{ training()!.bookedCount }} psów. Zwróć na to uwagę przy zmianie terminu
-      lub ceny.
+      Na trening zapisano {{ training()!.bookedCount }} psów. Zmiana terminu, tytułu, prowadzącego,
+      opisu, ceny lub miejsca wyśle im powiadomienie. Zmiana limitu miejsc nie wysyła powiadomień.
     </p>
   }
   @if (!editing) {
-    <label class="flex items-start gap-3 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950">
+    <label class="flex items-start gap-3 rounded-xl bg-[#f0edf7] p-4 text-sm text-[#302c44]">
       <input type="checkbox" formControlName="notifySchool" />
       <span>Powiadom subskrybentów szkoły o nowym treningu</span>
     </label>
   }
+  @if (saveError()) {
+    <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ saveError() }}</p>
+  }
   <div class="flex gap-3">
-    <button class="rounded-full bg-emerald-900 px-5 py-3 font-medium text-white" type="submit">
-      {{ editing ? 'Zapisz zmiany' : 'Dodaj trening' }}
+    <button
+      class="rounded-full bg-[#51477f] px-5 py-3 font-medium text-white aria-disabled:opacity-50"
+      type="submit"
+      [attr.aria-disabled]="saving()"
+      [attr.aria-busy]="saving()"
+    >
+      {{ saving() ? 'Zapisywanie…' : editing ? 'Zapisz zmiany' : 'Dodaj trening' }}
     </button>
-    <button class="rounded-full border border-stone-300 px-5 py-3" type="button" (click)="cancel()">
+    <button
+      class="rounded-full border border-slate-300 px-5 py-3"
+      type="button"
+      [disabled]="saving()"
+      (click)="cancel()"
+    >
       Anuluj
     </button>
   </div>
   @if (confirmNotification) {
     <app-modal title="Powiadomić subskrybentów?" (closed)="confirmNotification = false">
-      <p class="text-stone-700">
+      <p class="text-slate-700">
         Po dodaniu treningu osoby subskrybujące szkołę otrzymają o nim powiadomienie. Tej wysyłki
         nie można cofnąć.
       </p>

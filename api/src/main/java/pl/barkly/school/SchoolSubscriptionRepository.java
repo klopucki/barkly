@@ -4,9 +4,14 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.List;
+
 public interface SchoolSubscriptionRepository
         extends JpaRepository<SchoolSubscription, SchoolSubscription.Key> {
     boolean existsByUserIdAndSchoolId(Long userId, Long schoolId);
+
+    @Query("SELECT s.schoolId FROM SchoolSubscription s WHERE s.userId = :userId")
+    List<Long> findSchoolIdsByUserId(Long userId);
 
     @Modifying
     @Query(

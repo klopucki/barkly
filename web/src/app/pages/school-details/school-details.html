@@ -1,29 +1,70 @@
-@if (school(); as s) {
-  <section class="school-profile space-y-8">
+<section #schoolProfile class="school-profile space-y-8" aria-label="Profil szkoły" tabindex="-1">
+  @if (school(); as s) {
+    @if (catalogReturnParams(); as params) {
+      <a
+        routerLink="/schools"
+        [queryParams]="params"
+        [state]="catalogReturnState()"
+        class="inline-flex min-h-11 items-center text-sm font-bold text-[#51477f] hover:underline"
+      >
+        ← Wróć do szkół
+      </a>
+    }
     <header class="school-profile-header barkly-card overflow-hidden">
       <div class="school-profile-cover">
-        @if (profileImageKey(s); as profileKey) {
+        @if (profileImageKey(s) && failedProfileImage() !== profileImageKey(s)) {
           <button
             type="button"
             class="h-full w-full"
             aria-label="Powiększ zdjęcie szkoły"
-            (click)="enlargedImage.set(imageUrl(profileKey))"
+            (click)="enlargedImage.set(imageUrl(profileImageKey(s)!))"
           >
-            <img [src]="imageUrl(profileKey)" [alt]="s.name" />
+            <img
+              [src]="imageUrl(profileImageKey(s)!)"
+              [alt]="s.name"
+              (error)="failedProfileImage.set(profileImageKey(s))"
+            />
           </button>
         } @else {
-          <span aria-hidden="true">⌂</span>
+          <app-icon name="school" class="school-cover-icon" />
         }
       </div>
       <div class="school-profile-intro">
         <p class="barkly-eyebrow">Profil szkoły</p>
         <h1>{{ s.name }}</h1>
-        <p class="school-profile-address">⌖ {{ s.address }}</p>
+        <p class="school-profile-address">
+          <app-icon name="location" />
+          <a
+            class="text-slate-600 underline decoration-dotted underline-offset-2"
+            [href]="schoolMapUrl(s.address)"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ s.address }}</a
+          >
+        </p>
+        <button
+          type="button"
+          class="mt-4 inline-flex min-h-11 w-fit items-center rounded-full border border-[#d9e3f3] px-4 font-medium text-[#51477f] hover:bg-[#f0edf7]"
+          (click)="shareSchool()"
+        >
+          Udostępnij profil <span class="ml-1" aria-hidden="true">↗</span>
+        </button>
+        @if (shareMessage()) {
+          <p role="status" class="mt-2 text-sm text-slate-600">{{ shareMessage() }}</p>
+        }
         @if (s.krs) {
-          <p class="mt-2 text-xs text-stone-500">KRS: {{ s.krs }}</p>
+          <p class="mt-2 text-xs text-slate-500">KRS: {{ s.krs }}</p>
         }
       </div>
     </header>
+    @if (managementError()) {
+      <p role="alert" class="rounded-xl bg-red-50 p-4 text-red-700">
+        Nie udało się sprawdzić uprawnień do zarządzania szkołą.
+        <button type="button" class="font-semibold underline" (click)="retryManagement()">
+          Spróbuj ponownie
+        </button>
+      </p>
+    }
     <div class="school-profile-actions">
       @if (canManage()) {
         <div>
@@ -43,7 +84,7 @@
           <p role="alert" class="text-red-700">{{ profileImageError() }}</p>
         }
         <button type="button" class="rounded-lg border px-4 py-2" (click)="showSchoolAccess = true">
-          Zarządzaj współwłaścicielami
+          Zarządzaj dostępem
         </button>
         <button type="button" class="barkly-button" (click)="openSchoolEdit()">
           Edytuj profil szkoły
@@ -56,73 +97,136 @@
         <button
           type="button"
           class="barkly-button"
-          [disabled]="subscriptionLoading()"
+          [disabled]="subscriptionLoading() || !subscriptionResolved()"
           [attr.aria-pressed]="subscribed()"
           (click)="toggleSubscription()"
         >
-          {{ subscribed() ? 'Wypisz się z powiadomień' : 'Subskrybuj szkołę' }}
+          {{ subscribed() ? 'Anuluj subskrypcję' : 'Subskrybuj szkołę' }}
         </button>
-        @if (subscriptionError()) {
-          <p role="alert" class="text-red-700">{{ subscriptionError() }}</p>
+        @if (subscriptionMessage()) {
+          <p role="status" aria-live="polite" class="text-sm text-[#51477f]">
+            {{ subscriptionMessage() }}
+          </p>
+          @if (subscribed()) {
+            <a routerLink="/community" class="min-h-11 font-semibold text-[#51477f] underline">
+              Zobacz Społeczność →
+            </a>
+          }
         }
+        @if (subscriptionError()) {
+          <p role="alert" class="text-red-700">
+            {{ subscriptionError() }}
+            @if (!subscriptionResolved()) {
+              <button type="button" class="font-semibold underline" (click)="loadSubscription()">
+                Spróbuj ponownie
+              </button>
+            }
+          </p>
+        }
+      } @else if (!auth.currentUser()) {
+        <div>
+          <strong>Obserwuj szkołę</strong>
+          <p>Zaloguj się, aby subskrybować aktualności i kontaktować się ze szkołą.</p>
+        </div>
+        <a
+          class="barkly-button"
+          routerLink="/account"
+          [queryParams]="{ returnUrl: '/schools/' + s.slug }"
+          >Zaloguj się</a
+        >
       }
     </div>
     @if (showSchoolAccess && canManage()) {
-      <app-modal [title]="'Współwłaściciele: ' + s.name" (closed)="showSchoolAccess = false">
+      <app-modal [title]="'Wspólny dostęp: ' + s.name" (closed)="showSchoolAccess = false">
         <app-manage-access type="SCHOOL" [resourceId]="s.id" />
       </app-modal>
     }
     @if (showSchoolEdit) {
-      <app-modal title="Edytuj profil szkoły" (closed)="showSchoolEdit = false">
-        <form class="space-y-4" #schoolEditForm="ngForm" (ngSubmit)="saveSchool()">
-          <label class="block"
-            >Nazwa szkoły
-            <input
-              class="mt-1 w-full rounded-lg border p-3"
-              name="name"
-              [(ngModel)]="schoolForm.name"
-              required
-              minlength="2"
-              maxlength="200"
-          /></label>
-          <label class="block"
-            >Adres
-            <input
-              class="mt-1 w-full rounded-lg border p-3"
-              name="address"
-              [(ngModel)]="schoolForm.address"
-              required
-              maxlength="300"
-          /></label>
-          <label class="block"
-            >KRS (opcjonalnie)
-            <input
-              class="mt-1 w-full rounded-lg border p-3"
-              name="krs"
-              [(ngModel)]="schoolForm.krs"
-              maxlength="14"
-          /></label>
-          <app-profile-editor
-            name="description"
-            [(ngModel)]="schoolForm.description"
-            label="Profil szkoły"
-            placeholder="Przedstaw swoją szkołę i sposób pracy"
-          />
-          <app-profile-editor
-            name="history"
-            [(ngModel)]="schoolForm.history"
-            label="Historia szkoły (opcjonalnie)"
-            placeholder="Jak powstała Twoja szkoła?"
-          />
-          @if (schoolEditError) {
-            <p role="alert" class="text-red-700">{{ schoolEditError }}</p>
+      <app-modal
+        title="Edytuj profil szkoły"
+        [closeDisabled]="savingSchool"
+        (closed)="showSchoolEdit = false"
+      >
+        <form
+          class="space-y-4"
+          #schoolEditForm="ngForm"
+          #schoolEditElement
+          (ngSubmit)="submitSchoolEdit(schoolEditForm, schoolEditElement)"
+        >
+          <fieldset class="space-y-4" [disabled]="savingSchool">
+            <label class="block"
+              >Nazwa szkoły
+              <input
+                class="mt-1 w-full rounded-lg border p-3"
+                name="name"
+                [(ngModel)]="schoolForm.name"
+                #schoolName="ngModel"
+                required
+                pattern=".*\S.*\S.*"
+                maxlength="200"
+                [attr.aria-invalid]="schoolName.touched && schoolName.invalid"
+                [attr.aria-describedby]="
+                  schoolName.touched && schoolName.invalid ? 'school-name-error' : null
+                "
+            /></label>
+            @if (schoolName.touched && schoolName.invalid) {
+              <p id="school-name-error" class="text-sm text-red-700" role="alert">
+                Podaj nazwę szkoły zawierającą co najmniej dwa znaki.
+              </p>
+            }
+            <label class="block"
+              >Adres
+              <input
+                class="mt-1 w-full rounded-lg border p-3"
+                name="address"
+                [(ngModel)]="schoolForm.address"
+                #schoolAddress="ngModel"
+                required
+                pattern=".*\S.*"
+                maxlength="300"
+                [attr.aria-invalid]="schoolAddress.touched && schoolAddress.invalid"
+                [attr.aria-describedby]="
+                  schoolAddress.touched && schoolAddress.invalid ? 'school-address-error' : null
+                "
+            /></label>
+            @if (schoolAddress.touched && schoolAddress.invalid) {
+              <p id="school-address-error" class="text-sm text-red-700" role="alert">
+                Podaj adres szkoły.
+              </p>
+            }
+            <label class="block"
+              >KRS (opcjonalnie)
+              <input
+                class="mt-1 w-full rounded-lg border p-3"
+                name="krs"
+                [(ngModel)]="schoolForm.krs"
+                maxlength="14"
+            /></label>
+            <app-profile-editor
+              name="description"
+              [(ngModel)]="schoolForm.description"
+              label="Profil szkoły"
+              placeholder="Przedstaw swoją szkołę i sposób pracy"
+            />
+            <app-profile-editor
+              name="history"
+              [(ngModel)]="schoolForm.history"
+              label="Historia szkoły (opcjonalnie)"
+              placeholder="Jak powstała Twoja szkoła?"
+            />
+            <app-profile-editor
+              name="activities"
+              [(ngModel)]="schoolForm.activities"
+              label="Oferta zajęć"
+              [maxLength]="3000"
+              placeholder="Opisz zajęcia i sposób pracy"
+            />
+          </fieldset>
+          @if (schoolEditError()) {
+            <p role="alert" class="text-red-700">{{ schoolEditError() }}</p>
           }
           <div class="flex gap-3">
-            <button
-              class="barkly-button"
-              type="submit"
-              [disabled]="savingSchool || schoolEditForm.invalid"
-            >
+            <button class="barkly-button" type="submit" [attr.aria-disabled]="savingSchool">
               {{ savingSchool ? 'Zapisywanie…' : 'Zapisz zmiany' }}</button
             ><button
               type="button"
@@ -137,16 +241,16 @@
       </app-modal>
     }
     <div
-      class="flex gap-1 overflow-x-auto border-b border-stone-200"
-      role="tablist"
+      class="school-tabs flex gap-1 overflow-x-auto border-b border-slate-200"
+      role="group"
       aria-label="Profil szkoły"
     >
       <button
         type="button"
         class="border-b-2 px-3 py-3 text-sm font-semibold"
-        [class.border-emerald-700]="activeTab() === 'about'"
-        [class.text-emerald-800]="activeTab() === 'about'"
+        [class.is-active]="activeTab() === 'about'"
         [class.border-transparent]="activeTab() !== 'about'"
+        [attr.aria-pressed]="activeTab() === 'about'"
         (click)="setTab('about')"
       >
         O szkole
@@ -154,19 +258,22 @@
       <button
         type="button"
         class="border-b-2 px-3 py-3 text-sm font-semibold"
-        [class.border-emerald-700]="activeTab() === 'trainings'"
-        [class.text-emerald-800]="activeTab() === 'trainings'"
+        [class.is-active]="activeTab() === 'trainings'"
         [class.border-transparent]="activeTab() !== 'trainings'"
+        [attr.aria-pressed]="activeTab() === 'trainings'"
         (click)="setTab('trainings')"
       >
-        Treningi ({{ trainings().length }})
+        Treningi
+        @if (!trainingsLoading() && !trainingsError()) {
+          ({{ trainings().length }})
+        }
       </button>
       <button
         type="button"
         class="border-b-2 px-3 py-3 text-sm font-semibold"
-        [class.border-emerald-700]="activeTab() === 'news'"
-        [class.text-emerald-800]="activeTab() === 'news'"
+        [class.is-active]="activeTab() === 'news'"
         [class.border-transparent]="activeTab() !== 'news'"
+        [attr.aria-pressed]="activeTab() === 'news'"
         (click)="setTab('news')"
       >
         Artykuły
@@ -175,9 +282,9 @@
         <button
           type="button"
           class="border-b-2 px-3 py-3 text-sm font-semibold"
-          [class.border-emerald-700]="activeTab() === 'notifications'"
-          [class.text-emerald-800]="activeTab() === 'notifications'"
+          [class.is-active]="activeTab() === 'notifications'"
           [class.border-transparent]="activeTab() !== 'notifications'"
+          [attr.aria-pressed]="activeTab() === 'notifications'"
           (click)="setTab('notifications')"
         >
           Powiadomienia
@@ -207,7 +314,7 @@
           @if (galleryImages().length) {
             <app-image-gallery [images]="galleryImages()" />
           } @else {
-            <p class="text-sm text-stone-600">W galerii nie ma jeszcze zdjęć.</p>
+            <p class="text-sm text-slate-600">W galerii nie ma jeszcze zdjęć.</p>
           }
           @if (canManage() && s.images.length) {
             <div class="mt-4 flex flex-wrap gap-3" aria-label="Zarządzaj zdjęciami galerii">
@@ -230,7 +337,7 @@
                 </div>
               }
             </div>
-            <p class="mt-2 text-xs text-stone-600">
+            <p class="mt-2 text-xs text-slate-600">
               Usunięcie z galerii nie usuwa zdjęcia z artykułów ani profilu szkoły.
             </p>
           }
@@ -238,7 +345,7 @@
             <p role="alert" class="mt-3 text-red-700">{{ galleryError() }}</p>
           }
           @if (canManage()) {
-            <p class="mt-2 text-xs text-stone-500">
+            <p class="mt-2 text-xs text-slate-500">
               JPG lub PNG · maks. 10 MB · minimum 640 × 480 px
             </p>
           }
@@ -252,6 +359,7 @@
             <p [innerHTML]="s.description | profileText"></p>
           }
           @if (s.activities) {
+            <h3>Oferta zajęć</h3>
             <p [innerHTML]="s.activities | profileText"></p>
           }
           @if (!s.description && !s.activities) {
@@ -325,6 +433,37 @@
           </section>
         }
       </div>
+      <section class="school-upcoming" aria-labelledby="school-upcoming-title">
+        <header class="school-upcoming-heading">
+          <div>
+            <p class="barkly-eyebrow">Zaplanuj trening</p>
+            <h2 id="school-upcoming-title">Nadchodzące zajęcia</h2>
+          </div>
+          <button type="button" class="school-upcoming-link" (click)="setTab('trainings')">
+            Zobacz wszystkie <span aria-hidden="true">→</span>
+          </button>
+        </header>
+        @if (trainingsLoading()) {
+          <p role="status" class="school-upcoming-empty">Ładujemy najbliższe zajęcia…</p>
+        } @else if (trainingsError()) {
+          <p role="alert" class="school-upcoming-empty">
+            Nie udało się pobrać zajęć.
+            <button type="button" (click)="loadTrainings(s.id)">Spróbuj ponownie</button>
+          </p>
+        } @else if (upcomingTrainings().length) {
+          @for (training of upcomingTrainings(); track training.id) {
+            <app-training-card
+              [training]="training"
+              [favorite]="favorites.has('training', training.id)"
+              [favoriteReady]="favorites.loaded()"
+              [showManagementActions]="false"
+              (favoriteClicked)="favorites.toggle('training', $event.id)"
+            />
+          }
+        } @else {
+          <p class="school-upcoming-empty">Ta szkoła nie ma teraz zaplanowanych zajęć.</p>
+        }
+      </section>
     } @else if (activeTab() === 'trainings') {
       <div class="mb-4 flex items-center justify-between gap-3">
         <div>
@@ -337,25 +476,41 @@
           </button>
         }
       </div>
-      @if (addTrainingError()) {
+      @if (addTrainingError() && !isAddTrainingOpen()) {
         <p class="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700">
           {{ addTrainingError() }}
         </p>
       }
-      <div>
-        @for (training of trainings(); track training.id) {
-          <app-training-card
-            [training]="training"
-            [favorite]="favorites.has('training', training.id)"
-            [showManagementActions]="false"
-            (favoriteClicked)="favorites.toggle('training', $event.id)"
-          />
-        } @empty {
-          <p class="rounded-2xl border border-dashed border-stone-300 p-8 text-stone-500">
-            Ta szkoła nie ma jeszcze opublikowanych treningów.
-          </p>
-        }
-      </div>
+      @if (trainingsLoading()) {
+        <p role="status">Ładujemy treningi szkoły…</p>
+      } @else if (trainingsError()) {
+        <p role="alert">
+          Nie udało się pobrać treningów szkoły.
+          <button
+            type="button"
+            class="font-semibold text-[#51477f] underline"
+            (click)="loadTrainings(s.id)"
+          >
+            Spróbuj ponownie
+          </button>
+        </p>
+      } @else {
+        <div>
+          @for (training of trainings(); track training.id) {
+            <app-training-card
+              [training]="training"
+              [favorite]="favorites.has('training', training.id)"
+              [favoriteReady]="favorites.loaded()"
+              [showManagementActions]="false"
+              (favoriteClicked)="favorites.toggle('training', $event.id)"
+            />
+          } @empty {
+            <p class="rounded-2xl border border-dashed border-slate-300 p-8 text-slate-500">
+              Ta szkoła nie ma jeszcze opublikowanych treningów.
+            </p>
+          }
+        </div>
+      }
     } @else if (activeTab() === 'notifications' && canManage()) {
       <section class="school-message-panel">
         <h2 class="school-message-title">Powiadomienia dla subskrybentów</h2>
@@ -366,9 +521,14 @@
           label="Wiadomość do subskrybentów szkoły"
           (sent)="loadSentMessages()"
         />
-        <h2>Wysłane powiadomienia</h2>
-        @if (sentMessagesError()) {
-          <p role="alert">{{ sentMessagesError() }}</p>
+        <h2 #sentMessagesTitle tabindex="-1">Wysłane powiadomienia</h2>
+        @if (loadingSentMessages()) {
+          <p role="status">Ładujemy historię powiadomień…</p>
+        } @else if (sentMessagesError()) {
+          <app-retry-notice
+            [message]="sentMessagesError()"
+            (retry)="sentMessagesTitle.focus(); retrySentMessages()"
+          />
         }
         @if (!loadingSentMessages() && sentMessages().length === 0 && !sentMessagesError()) {
           <p>Nie wysłano jeszcze powiadomień.</p>
@@ -376,12 +536,16 @@
         @for (message of sentMessages(); track message.id) {
           <article>
             <time>{{ message.createdAt | date: 'dd.MM.yyyy HH:mm' }}</time>
-            <p class="whitespace-pre-wrap break-words">{{ message.message }}</p>
+            <p class="whitespace-pre-wrap wrap-anywhere">{{ message.message }}</p>
             <a [routerLink]="message.link">Zobacz szczegóły</a>
           </article>
         }
-        @if (hasMoreSentMessages()) {
-          <button type="button" [disabled]="loadingSentMessages()" (click)="loadSentMessages(true)">
+        @if (hasMoreSentMessages() && !sentMessagesError()) {
+          <button
+            type="button"
+            [disabled]="loadingSentMessages()"
+            (click)="sentMessagesTitle.focus(); loadSentMessages(true)"
+          >
             Pokaż starsze
           </button>
         }
@@ -393,60 +557,84 @@
         >
           <h2 class="text-xl font-semibold">Artykuły</h2>
           @if (canManage()) {
-            <button
-              type="button"
-              class="rounded bg-black px-4 py-2 text-white"
-              (click)="openArticleDialog()"
-            >
+            <button type="button" class="barkly-button" (click)="openArticleDialog()">
               Napisz artykuł
             </button>
           }
         </div>
-        @for (item of news(); track item.id) {
-          <article class="school-news-card barkly-card mb-4 p-5">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-              <a
-                [routerLink]="['/news', item.id]"
-                class="text-lg font-semibold hover:text-emerald-800"
-                >{{ item.title }}</a
+        @if (newsLoading()) {
+          <p role="status" class="text-slate-600">Ładujemy artykuły…</p>
+        } @else if (newsError()) {
+          <p role="alert" class="text-red-700">
+            Nie udało się pobrać artykułów.
+            <button type="button" class="font-semibold underline" (click)="retryNews()">
+              Spróbuj ponownie
+            </button>
+          </p>
+        } @else {
+          @for (item of news(); track item.id) {
+            <article class="school-news-card barkly-card mb-4 p-5">
+              <div
+                class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
               >
-              @if (canManage()) {
-                <div class="flex flex-wrap items-center gap-3">
-                  <span
-                    class="rounded px-2 py-1 text-xs"
-                    [class.bg-green-100]="item.active"
-                    [class.text-green-800]="item.active"
-                    [class.bg-gray-100]="!item.active"
-                    [class.text-gray-600]="!item.active"
-                    >{{ item.active ? 'Widoczny' : 'Ukryty' }}</span
-                  ><button
+                @if (item.active) {
+                  <a
+                    [routerLink]="['/news', item.id]"
+                    class="text-lg font-semibold hover:text-[#51477f]"
+                    >{{ item.title }}</a
+                  >
+                } @else {
+                  <button
                     type="button"
-                    class="text-sm underline"
+                    class="text-left text-lg font-semibold hover:text-[#51477f]"
                     (click)="openArticleDialog(item)"
                   >
-                    Edytuj
+                    {{ item.title }}
                   </button>
-                </div>
-              }
-            </div>
-            <a
-              [routerLink]="['/news', item.id]"
-              class="school-news-preview article-body prose mt-3 block max-w-none"
-              [innerHTML]="item.content"
-            ></a>
-            <div class="mt-4 text-sm text-gray-500">
-              {{ item.schoolName }} · Autor: {{ item.authorDisplayName }} ·
-              <time>{{ item.publishedAt | date: 'dd.MM.yyyy' }}</time>
-            </div>
-          </article>
-        } @empty {
-          <p class="text-gray-500">Brak artykułów.</p>
+                }
+                @if (canManage()) {
+                  <div class="flex flex-wrap items-center gap-3">
+                    <span
+                      class="rounded px-2 py-1 text-xs"
+                      [class.bg-green-100]="item.active"
+                      [class.text-green-800]="item.active"
+                      [class.bg-gray-100]="!item.active"
+                      [class.text-gray-600]="!item.active"
+                      >{{ item.active ? 'Widoczny' : 'Ukryty' }}</span
+                    ><button
+                      type="button"
+                      class="text-sm underline"
+                      (click)="openArticleDialog(item)"
+                    >
+                      Edytuj
+                    </button>
+                  </div>
+                }
+              </div>
+              <div
+                class="school-news-preview article-body prose mt-3 block max-w-none"
+                [innerHTML]="item.content"
+              ></div>
+              <div class="mt-4 text-sm text-gray-500">
+                {{ item.schoolName }} · Autor: {{ item.authorDisplayName }} ·
+                <time>{{ item.publishedAt | date: 'dd.MM.yyyy' }}</time>
+              </div>
+            </article>
+          } @empty {
+            <p class="text-gray-500">Brak artykułów.</p>
+          }
         }
       </div>
     }
     @if (isAddTrainingOpen()) {
-      <app-modal title="Dodaj trening" (closed)="closeAddTraining()">
+      <app-modal
+        title="Dodaj trening"
+        [closeDisabled]="savingTraining()"
+        (closed)="closeAddTraining()"
+      >
         <app-training-form
+          [saving]="savingTraining()"
+          [saveError]="addTrainingError()"
           [schoolId]="s.id"
           (trainingSubmitted)="addTraining($event)"
           (cancelled)="closeAddTraining()"
@@ -454,38 +642,25 @@
       </app-modal>
     }
     @if (showArticleDialog) {
-      <div
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Edytor artykułu"
+      <app-modal
+        [title]="editingArticle ? 'Edytuj artykuł' : 'Napisz artykuł'"
+        [wide]="true"
+        [closeDisabled]="articleSaving()"
+        (closed)="closeArticleDialog()"
       >
-        <section
-          class="max-h-full w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"
-          (click)="$event.stopPropagation()"
-        >
-          <div class="mb-5 flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h2 class="text-2xl font-bold">
-                {{ editingArticle ? 'Edytuj artykuł' : 'Napisz artykuł' }}
-              </h2>
-              <p class="text-sm text-gray-600">Publikujesz jako: {{ s.name }}</p>
-            </div>
-            <button
-              type="button"
-              class="text-2xl leading-none"
-              aria-label="Zamknij"
-              (click)="closeArticleDialog()"
-            >
-              ×
-            </button>
-          </div>
+        <p class="mb-5 text-sm text-gray-600">Publikujesz jako: {{ s.name }}</p>
+        @if (articleDraftRestored) {
+          <p role="status" class="mb-4 text-sm text-slate-600">Przywrócono szkic artykułu.</p>
+        }
+        <fieldset [disabled]="articleSaving()">
           <input
             class="w-full rounded border p-2"
             [(ngModel)]="articleTitle"
             name="articleTitle"
+            minlength="3"
             maxlength="200"
             placeholder="Tytuł artykułu"
+            aria-label="Tytuł artykułu"
           />
           <div
             class="mt-3 flex flex-wrap gap-2 rounded-t border border-b-0 bg-white p-2"
@@ -495,6 +670,7 @@
               type="button"
               class="rounded border px-2 py-1 font-bold"
               title="Pogrubienie"
+              aria-label="Pogrubienie"
               (click)="format('bold')"
             >
               B</button
@@ -502,6 +678,7 @@
               type="button"
               class="rounded border px-2 py-1 italic"
               title="Kursywa"
+              aria-label="Kursywa"
               (click)="format('italic')"
             >
               I</button
@@ -509,6 +686,7 @@
               type="button"
               class="rounded border px-2 py-1"
               title="Nagłówek"
+              aria-label="Nagłówek"
               (click)="format('formatBlock', 'h2')"
             >
               H2</button
@@ -531,7 +709,7 @@
               (pointerdown)="rememberEditorSelection()"
               title="JPG lub PNG, maks. 10 MB, minimum 640 × 480 px. Zdjęcie zostanie zoptymalizowane."
               >Zdjęcie<input
-                class="hidden"
+                class="sr-only"
                 type="file"
                 accept="image/jpeg,image/png"
                 [disabled]="articleImageLoading()"
@@ -558,10 +736,12 @@
           </div>
           <div
             #editor
-            contenteditable="true"
+            [attr.contenteditable]="articleSaving() ? 'false' : 'true'"
             [hidden]="articlePreview()"
             class="article-body article-editor min-h-48 rounded-b border bg-white p-3 outline-none focus:ring-2 focus:ring-black"
             role="textbox"
+            aria-label="Treść artykułu"
+            aria-describedby="article-editor-length"
             aria-multiline="true"
             (input)="syncEditor(); rememberEditorSelection()"
             (click)="selectEditorImage($event)"
@@ -573,45 +753,83 @@
               [innerHTML]="articleContent"
             ></div>
           }
-          <p class="mt-2 text-xs text-stone-500">
+          <p
+            id="article-editor-length"
+            class="mt-2 text-right text-xs"
+            [class.text-red-700]="articleContent.length > 10000"
+            [class.text-slate-500]="articleContent.length <= 10000"
+            aria-live="polite"
+          >
+            {{ articleContent.length }} / 10 000 znaków
+          </p>
+          <p class="mt-2 text-xs text-slate-500">
             Kliknij w treść, aby wybrać miejsce wstawienia. Aby usunąć zdjęcie, kliknij je i wybierz
             „Usuń zaznaczone zdjęcie”. JPG lub PNG, maks. 10 MB, minimum 640 × 480 px.
           </p>
           @if (articleImageLoading()) {
-            <p role="status" class="mt-2 text-sm text-stone-600">Przesyłanie zdjęcia…</p>
+            <p role="status" class="mt-2 text-sm text-slate-600">Przesyłanie zdjęcia…</p>
           }
           <label class="mt-4 flex items-center gap-2 text-sm"
             ><input type="checkbox" [(ngModel)]="articleActive" name="articleActive" /> Widoczny
             publicznie</label
           >
-          <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              class="rounded border px-4 py-2"
-              [disabled]="articleImageLoading()"
-              (click)="toggleArticlePreview()"
-            >
-              {{ articlePreview() ? 'Wróć do edycji' : 'Podgląd' }}
-            </button>
-            <button type="button" class="rounded border px-4 py-2" (click)="closeArticleDialog()">
-              Anuluj</button
-            ><button
-              type="button"
-              class="rounded bg-black px-4 py-2 text-white"
-              [disabled]="articleImageLoading()"
-              (click)="publish()"
-            >
-              {{ editingArticle ? 'Zapisz zmiany' : 'Opublikuj artykuł' }}
-            </button>
-          </div>
-          @if (error) {
-            <p class="mt-3 text-red-600">{{ error }}</p>
-          }
-        </section>
-      </div>
+        </fieldset>
+        <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            class="rounded border px-4 py-2"
+            [disabled]="articleImageLoading() || articleSaving()"
+            (click)="toggleArticlePreview()"
+          >
+            {{ articlePreview() ? 'Wróć do edycji' : 'Podgląd' }}
+          </button>
+          <button
+            type="button"
+            class="barkly-button-secondary"
+            [disabled]="articleSaving()"
+            (click)="closeArticleDialog()"
+          >
+            Anuluj</button
+          ><button
+            type="button"
+            class="barkly-button"
+            [disabled]="articleImageLoading() || articleSaving() || articleContent.length > 10000"
+            (click)="publish()"
+          >
+            {{
+              articleSaving()
+                ? 'Zapisywanie…'
+                : editingArticle
+                  ? 'Zapisz zmiany'
+                  : 'Opublikuj artykuł'
+            }}
+          </button>
+        </div>
+        @if (error) {
+          <p role="alert" class="mt-3 text-red-600">{{ error }}</p>
+        }
+      </app-modal>
     }
     <app-image-lightbox [src]="enlargedImage()" [alt]="s.name" (closed)="enlargedImage.set(null)" />
-  </section>
-} @else {
-  <p>Ładowanie szkoły…</p>
-}
+  } @else {
+    @if (schoolLoadError(); as error) {
+      <a
+        routerLink="/schools"
+        [queryParams]="catalogReturnParams()"
+        class="inline-flex min-h-11 items-center text-sm font-bold text-[#51477f] hover:underline"
+      >
+        ← Wróć do szkół
+      </a>
+      @if (error === 'not-found') {
+        <p role="alert">Ten profil szkoły nie jest już dostępny.</p>
+      } @else {
+        <app-retry-notice
+          message="Nie udało się pobrać szkoły."
+          (retry)="schoolProfile.focus(); retrySchool()"
+        />
+      }
+    } @else {
+      <p role="status">Ładowanie szkoły…</p>
+    }
+  }
+</section>

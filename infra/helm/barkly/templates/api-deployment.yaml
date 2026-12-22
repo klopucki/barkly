@@ -49,6 +49,11 @@ spec:
             periodSeconds: 10
             failureThreshold: 3
 
+{{- with .Values.api.timeZone }}
+          env:
+            - name: TZ
+              value: {{ . | quote }}
+{{- end }}
           envFrom:
             - configMapRef:
                 name: barkly-api-config
