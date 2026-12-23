@@ -107,7 +107,7 @@ jobs:
           docker load --input /tmp/barkly-web.tar
           container=$(docker run --detach --rm --publish 127.0.0.1:8080:80 barkly-web:${{ github.sha }})
           trap 'docker stop "$container"' EXIT
-          curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 1 \
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 1 \
             --head http://127.0.0.1:8080/assets/maplibre/maplibre-gl-worker.mjs \
             | grep -i '^Content-Type: application/javascript'
 
