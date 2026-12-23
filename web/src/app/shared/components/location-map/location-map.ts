@@ -82,9 +82,9 @@ export class LocationMap implements AfterViewInit, OnDestroy {
       const maplibre = await import('maplibre-gl');
       if (this.destroyed || version !== this.loadVersion) return;
       this.markerClass = maplibre.Marker;
-      maplibre.setWorkerUrl(
-        new URL('assets/maplibre/maplibre-gl-worker.mjs', document.baseURI).href,
-      );
+      const workerUrl = new URL('assets/maplibre/maplibre-gl-worker.mjs', document.baseURI);
+      workerUrl.searchParams.set('v', maplibre.getVersion());
+      maplibre.setWorkerUrl(workerUrl.href);
       const lat = this.latitude();
       const lng = this.longitude();
       const hasPoint = lat !== null && lng !== null;
