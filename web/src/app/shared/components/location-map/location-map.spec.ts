@@ -6,9 +6,11 @@ const mapState = vi.hoisted(() => ({
   handlers: {} as Record<string, (event: any) => void>,
   calls: [] as string[],
   coordinates: null as unknown,
+  workerUrl: '',
 }));
 vi.mock('maplibre-gl', () => ({
-  setWorkerUrl: vi.fn(),
+  setWorkerUrl: (url: string) => (mapState.workerUrl = url),
+  getVersion: () => '6.16.0',
   NavigationControl: class {},
   Map: class {
     addControl() {}
@@ -39,6 +41,7 @@ describe('training location map', () => {
   beforeEach(() => {
     mapState.calls = [];
     mapState.handlers = {};
+    mapState.workerUrl = '';
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -48,6 +51,14 @@ describe('training location map', () => {
     );
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('uses a versioned URL for the worker so browsers fetch the current script', async () => {
+    await locationMapFixture();
+    await waitForMapReady(() => !!mapState.handlers['click']);
+    expect(mapState.workerUrl).toBe(
+      new URL('assets/maplibre/maplibre-gl-worker.mjs?v=6.16.0', document.baseURI).href,
+    );
+  });
 
   it('sets coordinates before adding the first marker to the map', async () => {
     const fixture = await locationMapFixture();
